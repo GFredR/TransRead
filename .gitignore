@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# 构建产物
+.build/
+.swiftpm/
+译阅 TransRead.app/
+
+# XcodeGen 生成物：project.yml 是工程唯一事实源，勿手改/入库
+TransRead.xcodeproj/
+
+# 图标生成中间产物（事实源：tools/make_icon.swift + Resources/Assets.xcassets）
+tools/AppIcon.icns
+tools/AppIcon.iconset/
+tools/iconset.preview/
+
+# 讲解/记录类文档：个人学习产出，只留本地不入库（BUGFIX-LOG 等放 docs/ 下）
+docs/
+
