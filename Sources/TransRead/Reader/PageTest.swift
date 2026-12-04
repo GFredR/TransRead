@@ -231,6 +231,15 @@ enum PageTest {
             )
             let file3 = dir.appendingPathComponent("pagetest3.xhtml")
             try darkHTML.data(using: .utf8)?.write(to: file3, options: .atomic)
+            // 6.5) 扉页图负边距：原书印刷排版用 margin-top:-3em 把章节扉页图压到标题行上，
+            //      重排阅读器里会盖住标题 → 阅读器 CSS 必须取消该负边距
+            if darkHTML.contains("figure[class*=\"opener\"]"),
+               darkHTML.contains("margin-top:0 !important") {
+                print("PASS 扉页图负边距: opener 图不再上拉遮盖章节标题")
+            } else {
+                print("FAIL 扉页图负边距: 未注入 opener 修正规则")
+                failed = true
+            }
             let wv3 = WKWebView(frame: NSRect(x: 0, y: 0, width: 1200, height: 800), configuration: config)
             _ = try await loadAndWait(wv3, url: file3, access: book.rootURL)
             let colors = try await wv3.evaluateJavaScript(

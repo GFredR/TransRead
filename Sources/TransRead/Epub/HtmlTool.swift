@@ -320,6 +320,9 @@ enum HtmlTool {
         if full {
             var base = "body{font-size:\(Int(16 * fontScale))px !important;line-height:1.8 !important;"
             base += "font-family:-apple-system,'PingFang SC','Hiragino Sans GB',Georgia,serif !important;}"
+            // 原书常见「章节扉页图」印刷排版：figure.opener 用负上边距把图拉到章节标题行上，
+            // 印刷品里是设计好的组合；重排阅读器里会把标题文字盖住 → 取消负上边距
+            base += "#tr-col figure[class*=\"opener\"]{margin-top:0 !important;}"
             if paged {
                 // 图书 App 风格：宽边距、居中栏
                 base += "html{overflow:hidden;height:100%;}"
