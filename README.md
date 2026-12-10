@@ -70,6 +70,12 @@ macOS 原生 EPUB 阅读器 + 翻译器。导入 DRM-free 的 EPUB，保留原�
 - `ARCHITECTURE.md` — 分层技术架构图、模块依赖图、五张核心时序图（导入/渲染/翻译/导出/密钥）、设计决策与并发模型
 - `CHANGELOG.md` — 版本记录
 
+## 支持
+
+如果这个项目对你有帮助，欢迎微信打赏一杯咖啡。二维码已加 `GFredR` 水印防替换。
+
+<img src="screenshots/wechat-pay-qr.jpg" alt="微信打赏收款码" width="260">
+
 ## 目录
 
 ```
