@@ -35,7 +35,7 @@ macOS 原生 EPUB 阅读器 + 翻译器。导入 DRM-free 的 EPUB，保留原�
 图标为矢量绘制生成（AppKit 离屏渲染，零第三方依赖）：打开的书 + `A⇄文` 翻译徽章，提供 indigo（默认）/ ocean / coral 三款配色。
 
 - 生成脚本：`tools/make_icon.swift`（`swift make_icon.swift <输出.png> <indigo|ocean|coral>`）
-- 候选预览：`tools/iconset.preview/compare-all.png`
+- 候选预览：运行 `tools/make_icon.swift` 可生成 indigo / ocean / coral 三款配色 PNG（预览图不入库）
 - 已接入：标准 `Resources/Assets.xcassets/AppIcon.appiconset`（全尺寸 16→1024），Xcode 直接 Run 与脚本打包都会显示图标
 
 ## 构建与打包

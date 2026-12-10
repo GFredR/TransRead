@@ -13,6 +13,7 @@ TransRead.xcodeproj/
 tools/AppIcon.icns
 tools/AppIcon.iconset/
 tools/iconset.preview/
+Resources/AppIcon.icns
 
 # 讲解/记录类文档：个人学习产出，只留本地不入库（BUGFIX-LOG 等放 docs/ 下）
 docs/
