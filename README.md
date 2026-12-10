@@ -2,6 +2,8 @@
 
 macOS 原生 EPUB 阅读器 + 翻译器。导入 DRM-free 的 EPUB，保留原版式（图片、代码块、CSS）进行逐段翻译，接入智谱免费模型 GLM-4.7-Flash。
 
+![阅读器双语对照模式](screenshots/reader-bilingual.png)
+
 - 技术：SwiftUI + WKWebView，零第三方依赖（解包用系统 `ditto`，打包用系统 `zip`）
 - 系统：macOS 14+
 
