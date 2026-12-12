@@ -5,6 +5,7 @@
 .build/
 .swiftpm/
 译阅 TransRead.app/
+next/target/
 
 # XcodeGen 生成物：project.yml 是工程唯一事实源，勿手改/入库
 TransRead.xcodeproj/
