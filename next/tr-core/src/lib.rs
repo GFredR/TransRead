@@ -15,7 +15,9 @@ pub mod date;
 pub mod hash;
 pub mod schema;
 
-pub use hash::{hash, identity_hash};
+pub use hash::{
+    hash, hash_24, hash_matches, identity_hash, identity_hash_24, identity_hash_matches,
+};
 pub use schema::{
     Annotation, AnnotationFile, Book, Bookmark, BookmarkAnchor, BookmarkFile, BookmarkKind,
     DisplayMode, HighlightColor, PageLayout, PageLedger, ReadingPrefs, StoredTranslation,

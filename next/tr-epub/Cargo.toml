@@ -1,0 +1,17 @@
+[package]
+name = "tr-epub"
+description = "TransRead EPUB 解析 / 译文注入 / 导出（跨端共用）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tr-core = { path = "../tr-core" }
+serde = { workspace = true }
+zip = { workspace = true }
+quick-xml = { workspace = true }
+regex = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

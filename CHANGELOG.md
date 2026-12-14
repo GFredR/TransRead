@@ -1,5 +1,13 @@
 # Changelog
 
+## next/ 阶段1：tr-epub 迁移准备（2026-12-14，Swift 版仍 0.7.6）
+
+- 新增 `next/tr-epub` crate：EPUB 解析（zip + quick-xml）、段落提取与译文注入（regex）、导出打包（mimetype 首个条目 STORED）。
+- Swift 基线逐字段比对：3 本真实 EPUB 的 title / author / opfDir / chapters / contentHash 与 book.json 完全一致。
+- 真实书库端到端：36 章译文注入、77 条目 / 31 图片导出、译文缓存 6502 段 hash 兼容匹配。
+- **发现并修正历史哈希坑**：现有书库全部是 SHA256 前 24 位，当前 Swift 源码 `HashTool.hash` 是前 12 位；`TranslateEngine` 用 12 位比对 24 位会判定原文已变。Rust 侧新增 `hash_24` / `hash_matches` / `identity_hash_24` / `identity_hash_matches` 兼容函数。
+- `cargo test` 28/28 全绿、零警告。代码入库，方案文档 `docs/MIGRATION-PLAN.md` 更新（不入库）。
+
 ## 0.7.6 (2026-12-04)
 
 ### 修复：章节扉页图遮挡标题文字

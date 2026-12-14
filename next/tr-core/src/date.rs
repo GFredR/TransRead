@@ -19,6 +19,16 @@ pub fn from_unix(unix_seconds: f64) -> f64 {
     unix_seconds - APPLE_EPOCH_OFFSET
 }
 
+/// 当前时刻，以 Swift timeIntervalSinceReferenceDate 表示。
+/// 用于生成与 Swift 同语义的时间戳（如临时目录名）。
+pub fn now_reference() -> f64 {
+    let unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0);
+    from_unix(unix)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["tr-core"]
+members = ["tr-core", "tr-epub"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,3 +12,6 @@ authors = ["GFredR"]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+zip = "2"
+quick-xml = "0.37"
+regex = "1"

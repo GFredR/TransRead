@@ -45,7 +45,7 @@ pub struct Book {
 // 段序号在 Swift 是 [Int: Stored]，JSON 序列化后 key 变成字符串，Rust 用 String 原样承接。
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TranslationFile {
     pub chapters: BTreeMap<String, BTreeMap<String, StoredTranslation>>,
 }
