@@ -1,0 +1,18 @@
+[package]
+name = "tr-translate"
+description = "TransRead 翻译引擎：OpenAI 兼容协议 / 分批重试 / 断点续翻 / 多书串行队列（跨端共用）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tr-core = { path = "../tr-core" }
+tr-epub = { path = "../tr-epub" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+regex = { workspace = true }
+
+[dev-dependencies]
+# 传输层用可注入的 Transport trait，测试用 mock，无需 reqwest（沙箱无法拉新 crate）。
+# 未来 Tauri 阶段接入真实 HTTP 时再以可选 feature 引入 reqwest/tokio。
