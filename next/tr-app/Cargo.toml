@@ -1,0 +1,13 @@
+[package]
+name = "tr-app"
+description = "TransRead Tauri 命令层内核：AppState + 只读命令（列书/开书/翻页/取译文）。非正式迁移，暂不引入 tauri 依赖。"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tr-core = { path = "../tr-core" }
+tr-epub = { path = "../tr-epub" }
+serde = { workspace = true }
+serde_json = { workspace = true }
