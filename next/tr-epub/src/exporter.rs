@@ -54,7 +54,10 @@ fn collect_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> 
         if ty.is_dir() {
             collect_files(root, &path, out)?;
         } else if ty.is_file() {
-            let rel = path.strip_prefix(root).unwrap().to_path_buf();
+            let rel = path
+                .strip_prefix(root)
+                .map_err(|e| EpubError::Invalid(format!("路径不在根目录内: {} ({})", path.display(), e)))?
+                .to_path_buf();
             out.push(rel);
         }
     }
@@ -155,7 +158,7 @@ pub fn export_book(
 /// 校验导出包符合 epub 规范：mimetype 是首个条目、STORED、内容正确。
 pub fn validate_export(path: &Path) -> Result<()> {
     let mut archive = ZipArchive::new(fs::File::open(path)?)?;
-    if archive.len() == 0 {
+    if archive.is_empty() {
         return Err(EpubError::Invalid("导出包为空".into()));
     }
     let mut first = archive.by_index(0)?;

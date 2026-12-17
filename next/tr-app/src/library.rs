@@ -13,13 +13,17 @@ use tr_core::identity_hash;
 use crate::error::{CommandError, Result};
 use crate::state::AppState;
 
-/// 有效书目指纹：优先持久化 contentHash，旧数据回落到即时计算（12 位）。
-/// 注意：去重是比较「同一本书的多份副本」，用当前 12 位算法即可，
-/// 因为比较的是同一份书库里的多个副本，它们要么都有 24 位、要么都能现算出同一 12 位。
+/// 有效书目指纹：优先持久化 contentHash，空/缺失回落到即时计算；统一归一化为前 12 位。
+///
+/// ⚠️ 历史坑：真实书库的 contentHash 是旧版 24 位（SHA256 前 24 位），当前 `identity_hash`
+/// 产出 12 位（两者前 12 位相同）。若直接拿原串做分组 key，「旧 24 位副本」与「新导入
+/// 12 位副本」会被当成两本不同书 → 书架重复、防重复导入失效。归一化后跨位数一致。
 pub fn effective_content_hash(book: &Book) -> String {
-    book.content_hash
-        .clone()
-        .unwrap_or_else(|| identity_hash(&book.title, &book.author, &book.chapters))
+    let raw = match book.content_hash.as_deref() {
+        Some(h) if !h.is_empty() => h.to_string(),
+        _ => identity_hash(&book.title, &book.author, &book.chapters),
+    };
+    raw.chars().take(12).collect()
 }
 
 /// 扫描书库下所有可解析的 book.json（不去重、不排序）。
@@ -135,5 +139,34 @@ mod tests {
         let h = effective_content_hash(&b);
         assert_eq!(h.len(), 12);
         assert_eq!(h, identity_hash("T", "A", &b.chapters));
+    }
+
+    #[test]
+    fn legacy_24_and_fresh_12_hash_dedup_as_same_book() {
+        let tmp = std::env::temp_dir().join(format!("tr-app-dedup24-{}", std::process::id()));
+        let state = AppState::new(&tmp);
+        // 同一份 payload：旧副本存 24 位、新导入存 12 位（真实书库正是 24 位）
+        let mut old = book("old", "T", None);
+        let chapters = old.chapters.clone();
+        old.content_hash = Some(tr_core::identity_hash_24("T", "A", &chapters));
+        let mut fresh = old.clone();
+        fresh.id = "fresh".into();
+        fresh.content_hash = Some(identity_hash("T", "A", &chapters));
+        old.current_chapter = None;
+        fresh.current_chapter = Some(7); // 新副本数据更全 → 保留新副本
+        assert_eq!(old.content_hash.as_ref().map(String::len), Some(24));
+        assert_eq!(fresh.content_hash.as_ref().map(String::len), Some(12));
+
+        let kept = deduplicated(&state, vec![old, fresh]);
+        assert_eq!(kept.len(), 1, "24 位旧指纹与 12 位新指纹必须归为同一本");
+        assert_eq!(kept[0].id, "fresh");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn empty_content_hash_falls_back_to_identity() {
+        let mut b = book("a", "T", None);
+        b.content_hash = Some(String::new());
+        assert_eq!(effective_content_hash(&b), identity_hash("T", "A", &b.chapters));
     }
 }

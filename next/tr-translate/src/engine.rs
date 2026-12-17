@@ -20,7 +20,7 @@ use tr_core::schema::{Book, StoredTranslation, TranslationFile};
 use tr_core::{hash, hash_matches};
 use tr_epub::html::{paragraphs, HtmlParagraph};
 
-use crate::client::{HttpOutcome, OpenAIClient};
+use crate::client::OpenAIClient;
 use crate::error::{Result, TranslateError};
 
 // ---------------------------------------------------------------------------
@@ -527,7 +527,3 @@ fn chapter_display_name(book: &Book, idx: usize) -> String {
 pub fn translations_path(book_dir: &Path) -> PathBuf {
     book_dir.join(".transread").join("translations.json")
 }
-
-// 让闭包式 Transport 也能直接塞进 OpenAIClient——仅用于测试便利，无运行时开销。
-#[allow(dead_code)]
-fn _assert_http_outcome_used(_: &HttpOutcome) {}

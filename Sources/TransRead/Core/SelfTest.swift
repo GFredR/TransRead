@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 // MARK: - 命令行自检：./TransRead --selftest /path/to/book.epub
 // 验证 解析 → 段落提取 → 译文注入 全链路（不启动 GUI）
@@ -56,6 +57,23 @@ enum SelfTest {
                 print("PASS 指纹: 防重复导入（同书同指纹 / 异书异指纹）")
                 guard dupOK else {
                     print("FAIL: 指纹判定错误")
+                    failed = true
+                    return
+                }
+
+                // 1.6 旧书库兼容：持久化 contentHash 是旧版 24 位（SHA256 前 24 位），
+                //     归一化后必须与当前 12 位指纹判为同一本，否则旧副本 + 新导入会出现重复书
+                let payload = book.title + "\n" + book.author + "\n" + book.chapters.joined(separator: "\n")
+                let legacyFull = SHA256.hash(data: Data(payload.utf8)).map { String(format: "%02x", $0) }.joined()
+                var legacyBook = book
+                legacyBook.id = book.id + "-legacy24"
+                legacyBook.contentHash = String(legacyFull.prefix(24))
+                let legacyOK = legacyBook.contentHash?.count == 24
+                    && legacyBook.effectiveContentHash == book.effectiveContentHash
+                    && LibraryDeduplicator.deduplicated([book, legacyBook]).count == 1
+                print("PASS 指纹兼容: 旧 24 位 contentHash 与当前 12 位归一化一致（\(legacyBook.effectiveContentHash)）")
+                guard legacyOK else {
+                    print("FAIL: 24 位旧指纹与 12 位新指纹未归一化 → 去重失效")
                     failed = true
                     return
                 }

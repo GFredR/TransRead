@@ -121,10 +121,44 @@ fn error_paths_are_well_typed() {
         Err(CommandError::InvalidArgument(_))
     ));
 
+    // 非法 book_id（路径穿越 / 空串 / 点目录）→ InvalidArgument，绝不拼路径
+    for bad in ["../etc/passwd", "..", ".", "a/b", ""] {
+        let err = open_book(&state, bad).unwrap_err();
+        assert!(matches!(err, CommandError::InvalidArgument(_)), "bad={} → {:?}", bad, err);
+    }
+
+    // 被去重隐藏的副本 id → 映射到保留副本（数据最全的那本），不再返回空壳
+    let retained = get_translations(&state, "c41bc039").expect("保留副本取译文失败");
+    let hidden = get_translations(&state, "8a017bc5").expect("隐藏副本应映射到保留副本");
+    assert_eq!(hidden.book_id, "c41bc039", "隐藏副本应解析为保留副本 id");
+    assert_eq!(hidden.count, retained.count, "隐藏副本应返回保留副本的译文");
+    assert!(hidden.count > 1000);
+    let open_hidden = open_book(&state, "8a017bc5").expect("隐藏副本开书应映射");
+    assert_eq!(open_hidden.book.id, "c41bc039");
+    let hidden_pages = get_book_pages(&state, "8a017bc5", 1.6, false, "translated", "", 0)
+        .expect("隐藏副本翻页应映射");
+    let retained_pages = get_book_pages(&state, "c41bc039", 1.6, false, "translated", "", 0).unwrap();
+    assert_eq!(hidden_pages.total, retained_pages.total);
+
     // 无译文缓存的书 → 空译文但不报错
-    let empty = get_translations(&state, "8a017bc5").expect("无缓存应返回空而非报错");
+    let empty = get_translations(&state, "9c658081").expect("无缓存应返回空而非报错");
     assert_eq!(empty.count, 0);
     assert!(empty.chapters.is_empty());
+}
+
+#[test]
+fn book_pages_ignores_empty_current_href() {
+    let mut layouts = std::collections::BTreeMap::new();
+    let mut bucket = std::collections::BTreeMap::new();
+    bucket.insert("a".to_string(), 10usize);
+    layouts.insert("160-single-translated".to_string(), bucket);
+    let ledger = tr_core::schema::PageLedger { schema: 1, layouts };
+    let chapters = vec!["a".to_string(), "b".to_string()];
+    // 空 href 不得被当作一章写入，否则 exact 会多算 1
+    let (total, exact, estimated) = book_pages(&ledger, &chapters, "160-single-translated", "", 5);
+    assert_eq!(exact, 1, "空 href 不应写入页数桶");
+    assert_eq!(total, 20, "已知 10 页 + 缺失 1 章按均值 10 估算");
+    assert!(estimated);
 }
 
 #[test]

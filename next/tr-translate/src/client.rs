@@ -239,8 +239,10 @@ mod tests {
 
     #[test]
     fn glossary_appended_to_prompt() {
-        let mut cfg = TranslationConfig::default();
-        cfg.glossary = "GLM: 不翻译".into();
+        let cfg = TranslationConfig {
+            glossary: "GLM: 不翻译".into(),
+            ..TranslationConfig::default()
+        };
         let c = client(cfg, |_| Ok(HttpOutcome { status: 200, body: body("0|x") }));
         let sp = c.build_request("0|x", "auto", "zh-CN").messages[0].content.clone();
         assert!(sp.contains("术语表（必须遵守）：\nGLM: 不翻译"));

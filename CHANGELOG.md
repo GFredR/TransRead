@@ -1,5 +1,13 @@
 # Changelog
 
+## next/ 阶段2–3 + 兼容性修复（2026-12-17，Swift 版仍 0.7.6）
+
+- 新增 `next/tr-translate`：翻译引擎（OpenAI 兼容协议 + 可注入 Transport、容错编号解析、分批 8 段/3500 字、4 次退避重试、429 智谱降级、断点续翻、多书串行队列）；缓存判定走 `hash_matches` 兼容 24 位旧缓存。
+- 新增 `next/tr-app`：Tauri 命令层纯逻辑内核（列书去重 + 开书 + 翻页页数账本 + 取译文 + 章节 HTML），不引入 tauri 依赖、不做前端。
+- **修复指纹位数不一致导致去重/防重复导入失效**：旧书库 `contentHash` 为 SHA256 前 24 位，当前写入为 12 位，直接字符串比较会把同一本书当成两本。Swift `Book.effectiveContentHash` 与 Rust `effective_content_hash` 统一归一化为前 12 位；SelfTest 新增 24 位兼容回归。
+- 命令层修复：`find_book` 遇到被去重隐藏的副本 id 时映射到保留副本（不再返回空壳）；`book_id` 增加字符集校验防路径穿越；`book_pages` 空 href 不再污染页数桶；`open_book` 译文只读一次。
+- 去除非测试代码中的 `unwrap()`（`reply.rs`、`exporter.rs`）；全 workspace clippy 零警告；`cargo test` 78 项全绿。
+
 ## next/ 阶段1：tr-epub 迁移准备（2026-12-14，Swift 版仍 0.7.6）
 
 - 新增 `next/tr-epub` crate：EPUB 解析（zip + quick-xml）、段落提取与译文注入（regex）、导出打包（mimetype 首个条目 STORED）。

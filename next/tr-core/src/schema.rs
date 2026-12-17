@@ -5,6 +5,7 @@
 //! 已知的两处风格差异是历史事实，Rust 端照单全收：
 //!   - book.json / annotations.json → camelCase
 //!   - bookmarks.json / page-ledger.json → snake_case
+//!
 //! 日期用 f64（Swift Date 默认编码为 timeIntervalSinceReferenceDate，2001-01-01 起算的秒），
 //! 不擅自转成 RFC3339 —— 那会让旧数据解析失败。
 
@@ -52,7 +53,8 @@ pub struct TranslationFile {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StoredTranslation {
-    /// 原文 SHA256 前 12 位，用于识别原文是否变化
+    /// 原文 SHA256 前缀，用于识别原文是否变化。
+    /// 当前写入为前 12 位，历史书库多为前 24 位 —— 读取请用 `hash_matches` 兼容两种位数。
     pub hash: String,
     pub zh: String,
 }

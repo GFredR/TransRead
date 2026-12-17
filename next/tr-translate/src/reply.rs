@@ -59,8 +59,10 @@ pub fn parse_numbered_reply(content: &str, expected: &[usize]) -> BTreeMap<usize
         // 无编号续行：并入上一段（说明性前缀行不并入，防止污染译文）
         if let Some(idx) = last_idx {
             if !NOISE_PREFIXES.iter().any(|p| trimmed.starts_with(p)) {
-                result.entry(idx).or_default().push('\n');
-                result.get_mut(&idx).unwrap().push_str(trimmed);
+                if let Some(entry) = result.get_mut(&idx) {
+                    entry.push('\n');
+                    entry.push_str(trimmed);
+                }
             }
         }
     }

@@ -211,9 +211,7 @@ fn parse_opf(xml: &str, opf_rel: &str, fallback_title: &str) -> Result<EpubMeta>
                             cover_meta_id = Some(String::from_utf8_lossy(&attr.value).into_owned());
                         }
                     }
-                } else if name == b"title" || name == b"dc:title" {
-                    text_buffer.clear();
-                } else if name == b"creator" || name == b"dc:creator" {
+                } else if name == b"title" || name == b"dc:title" || name == b"creator" || name == b"dc:creator" {
                     text_buffer.clear();
                 }
             }

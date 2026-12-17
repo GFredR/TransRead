@@ -151,9 +151,11 @@ mod tests {
 
     #[test]
     fn serde_uses_camel_case_and_never_writes_key() {
-        let mut c = TranslationConfig::default();
-        c.api_key = "secret-should-not-leak".into();
-        c.source_language = "en".into();
+        let c = TranslationConfig {
+            api_key: "secret-should-not-leak".into(),
+            source_language: "en".into(),
+            ..TranslationConfig::default()
+        };
         let json = serde_json::to_string(&c).unwrap();
         assert!(json.contains("\"sourceLanguage\":\"en\""), "key 应为 camelCase: {}", json);
         assert!(json.contains("\"targetLanguage\""));

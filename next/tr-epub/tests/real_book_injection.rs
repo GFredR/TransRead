@@ -5,6 +5,7 @@
 //!   2. 双语注入的 span 结构、位置、HTML 转义与 Swift 规则一致
 //!   3. 原文标签/CSS/图片引用零改动
 //!   4. 纯译文模式段内替换正确
+//!
 //! 环境缺书时跳过。
 
 use std::collections::BTreeMap;
@@ -123,7 +124,7 @@ fn real_translation_injection_matches_swift_rules() {
             paras.len(),
             hit.index,
             &stored.hash[..12],
-            &stored.zh.chars().take(20).collect::<String>()
+            stored.zh.chars().take(20).collect::<String>()
         );
         checked += 1;
         if checked >= 3 {

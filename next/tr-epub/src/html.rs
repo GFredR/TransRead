@@ -4,6 +4,7 @@
 //!   - 双语：段尾插入 `<span class="tr-zh">译文</span>`
 //!   - 纯译文：段内 HTML 整体替换为转义后的译文
 //!   - 只注入一小段 .tr-zh 样式到 <head> 之后
+//!
 //! 阅读器的分页 CSS / JS / 主题覆盖属于阶段 4，这里保留接口但不注入。
 //!
 //! 注意：Rust `regex` 不支持反向引用 `</\1>`，Swift 的块级正则用
@@ -262,7 +263,7 @@ pub fn transform(html: &str, paragraphs: &[HtmlParagraph], opts: &TransformOptio
     }
 
     // 从后往前替换，偏移不会失效
-    edits.sort_by(|a, b| b.start.cmp(&a.start));
+    edits.sort_by_key(|e| std::cmp::Reverse(e.start));
     let mut out = html.to_string();
     for e in edits {
         out.replace_range(e.start..e.end, &e.text);

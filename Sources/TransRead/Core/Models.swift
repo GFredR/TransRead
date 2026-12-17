@@ -139,9 +139,18 @@ struct Book: Identifiable, Codable {
         HashTool.hash(title + "\n" + author + "\n" + chapters.joined(separator: "\n"))
     }
 
-    /// 优先用持久化指纹，旧数据回落到即时计算
+    /// 优先用持久化指纹，旧数据回落到即时计算；统一归一化为前 12 位。
+    ///
+    /// 原因：历史书库里 book.json 的 contentHash 是旧版 24 位（SHA256 前 24 位），
+    /// 而当前 `HashTool.hash` 产出 12 位。两者前 12 位必然相同，直接字符串比较会把
+    /// 「旧 24 位副本」与「新导入 12 位副本」认成两本不同书 → 去重和防重复导入双双失效。
+    /// 归一化后所有比较（去重分组 / 导入查重 / 选中替换）才跨位数一致。
     var effectiveContentHash: String {
-        contentHash ?? Self.identityHash(title: title, author: author, chapters: chapters)
+        let stored = contentHash ?? ""
+        let raw = stored.isEmpty
+            ? Self.identityHash(title: title, author: author, chapters: chapters)
+            : stored
+        return String(raw.prefix(12))
     }
 }
 
