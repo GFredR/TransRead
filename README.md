@@ -73,11 +73,14 @@ macOS 原生 EPUB 阅读器 + 翻译器。导入 DRM-free 的 EPUB，保留原�
 | `next/tr-core` | 数据契约（ebook/译文/书签/批注/页账本 schema）、SHA256 哈希兼容（12/24 位）、Apple 日期 | ✅ |
 | `next/tr-epub` | EPUB 解析、段落提取与译文注入、导出打包 | ✅ |
 | `next/tr-translate` | 翻译引擎（OpenAI 兼容协议、容错编号解析、分批重试、断点续翻、多书队列） | ✅ |
-| `next/tr-app` | Tauri 命令层纯逻辑内核（列书/开书/翻页/取译文/章节 HTML，只读） | 🚧 骨架 |
+| `next/tr-app` | 命令层纯逻辑内核（列书/开书/翻页/取译文/章节 HTML，只读） | ✅ |
+| `next/tr-desktop` | Tauri 2 桌面壳：`#[tauri::command]` 包装 + 窗口 + 配置 + 图标 | 🚧 壳已通 |
+| `next/ui` | 最小 IPC 验证页（暗色书架 + 命令返回展示，零 npm 依赖） | 🚧 冒烟页 |
 
 - 兼容铁律：读取旧缓存/旧书库一律走**兼容哈希**（历史数据为 SHA256 前 24 位，新写入 12 位），真实书库 6502 段译文零改动可读
-- 尚未开始：Tauri 壳（`#[tauri::command]` 包装 + 窗口）、前端 UI
-- 测试：`cd next && cargo test`（78 项，依赖本机真实书库的用例缺书自动跳过）
+- 启动壳：`cd next && cargo run -p tr-desktop`（想指定书库用 `TRANSREAD_LIBRARY=/path/to/Library`）
+- 尚未开始：阶段 4 正式前端 UI（阅读器分页/主题/翻译面板）、阶段 5 双端比对
+- 测试：`cd next && cargo test`（依赖本机真实书库的用例缺书自动跳过）
 
 ## 文档
 

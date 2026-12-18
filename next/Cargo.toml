@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["tr-core", "tr-epub", "tr-translate", "tr-app"]
+members = ["tr-core", "tr-epub", "tr-translate", "tr-app", "tr-desktop"]
 
 [workspace.package]
 version = "0.1.0"

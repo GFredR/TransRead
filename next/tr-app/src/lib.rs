@@ -1,4 +1,4 @@
-//! TransRead Tauri 命令层内核（阶段 3 骨架，**非正式迁移**）。
+//! TransRead Tauri 命令层内核（阶段 3 骨架；阶段 3B 的 Tauri 包装在 `tr-desktop`）。
 //!
 //! 本 crate 只做命令层的纯逻辑：AppState + 四个只读命令
 //!   - list_books    列书（扫描 + 显示层去重 + 降序）
@@ -8,9 +8,9 @@
 //!
 //! 另有 get_chapter_html 供阅读器渲染（只读）。
 //!
-//! 边界：不引入 tauri/reqwest 依赖、不做前端、不改 Swift 版。
-//! 所有返回都是可序列化 DTO，正式接入时套一层 `#[tauri::command]` 即可。
-//! 详见 commands.rs 末尾的包装示意与 ../../docs/MIGRATION-PLAN.md。
+//! 边界：本 crate 坚持不依赖 tauri/reqwest、不做前端、不改 Swift 版；
+//! 所有返回都是可序列化 DTO。`#[tauri::command]` 薄包装在 `next/tr-desktop/src/commands.rs`，
+//! 详见 ../../docs/MIGRATION-PLAN.md。
 
 pub mod commands;
 pub mod dto;

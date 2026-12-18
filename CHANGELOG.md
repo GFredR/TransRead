@@ -1,5 +1,13 @@
 # Changelog
 
+## next/ 阶段3B：Tauri 桌面壳 + IPC 验证页（2026-12-18，Swift 版仍 0.7.6）
+
+- 新增 `next/tr-desktop`：正式引入 tauri 2 / tauri-build 2 依赖，`tauri.conf.json`（窗口 1180×780、`withGlobalTauri`、`frontendDist: ../ui`）、`capabilities/default.json`、复用 Swift 版 App 图标（icon.icns）。
+- 5 个命令套上 `#[tauri::command]`（list_books / open_book / get_book_pages / get_translations / get_chapter_html），包装层只做参数接收与错误转 String，业务逻辑仍在 `tr-app`；`ipc_*` 纯函数可脱离 Tauri 运行时测试。
+- `AppState::resolve_default()`：`TRANSREAD_LIBRARY` 环境变量优先，其次 macOS/Windows/Linux 平台默认路径；macOS 直接复用 Swift 版书库。
+- 新增 `next/ui` 最小 IPC 验证页（零 npm 依赖）：暗色书架 + 点书展示四个命令返回；明确是阶段 3B 冒烟页，不是阶段 4 成品 UI。
+- `tr-app` 仍不依赖 tauri，全 workspace `cargo test` 全绿、clippy 零警告。
+
 ## next/ 阶段2–3 + 兼容性修复（2026-12-17，Swift 版仍 0.7.6）
 
 - 新增 `next/tr-translate`：翻译引擎（OpenAI 兼容协议 + 可注入 Transport、容错编号解析、分批 8 段/3500 字、4 次退避重试、429 智谱降级、断点续翻、多书串行队列）；缓存判定走 `hash_matches` 兼容 24 位旧缓存。

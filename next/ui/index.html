@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>译阅 TransRead · 阶段 3B</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>译阅 TransRead</h1>
+      <p class="subtitle">Rust + Tauri 阶段 3B · IPC 验证页（不是阶段 4 成品 UI）</p>
+    </div>
+    <button id="refresh" class="btn" type="button">刷新书架</button>
+  </header>
+
+  <main class="layout">
+    <section class="panel shelf-panel">
+      <h2>书架 <span id="book-count" class="count"></span></h2>
+      <div id="shelf" class="shelf"></div>
+      <p id="empty-hint" class="hint" hidden>
+        书库为空或未找到。可用环境变量 <code>TRANSREAD_LIBRARY</code> 指定书库目录后重启。
+      </p>
+    </section>
+
+    <section class="panel detail-panel">
+      <h2>命令返回</h2>
+      <p id="detail-placeholder" class="hint">
+        点击左侧任意书籍，依次验证 <code>open_book</code>、<code>get_book_pages</code>、
+        <code>get_translations</code>、<code>get_chapter_html</code> 四个只读命令。
+      </p>
+      <div id="detail" hidden></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

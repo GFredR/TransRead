@@ -1,7 +1,7 @@
-//! Tauri 命令层的纯逻辑内核：四个只读命令。
+//! Tauri 命令层的纯逻辑内核：四个只读命令 + 章节 HTML。
 //!
-//! 正式迁移时，每个函数外套一层 `#[tauri::command]` 即可（见文件末说明），
-//! 这里刻意不引入 tauri 依赖，保证核心逻辑离线可测、与 UI 框架解耦。
+//! 本 crate 刻意不引入 tauri 依赖，保证核心逻辑离线可测、与 UI 框架解耦；
+//! `#[tauri::command]` 薄包装与桌面壳在 `next/tr-desktop`（阶段 3B）。
 //!
 //! 四个命令（对齐迁移方案阶段 3）：
 //!   1. list_books      — 列书（书架去重 + 排序）
@@ -242,13 +242,13 @@ pub fn get_chapter_html(state: &AppState, book_id: &str, chapter_index: usize) -
 }
 
 // ---------------------------------------------------------------------------
-// 正式接入 Tauri 时的包装示意（本阶段不启用）：
+// Tauri 包装说明（阶段 3B 已实现，见 next/tr-desktop/src/commands.rs）：
 //
 //   #[tauri::command]
 //   fn list_books_cmd(state: tauri::State<'_, AppState>) -> Result<Vec<BookDto>, String> {
-//       crate::commands::list_books(&state).map_err(|e| e.to_message())
+//       tr_app::commands::list_books(state.inner()).map_err(|e| e.to_message())
 //   }
 //
-// 其余三个命令同理。`#[tauri::command]` 要求 T/R 可 Serialize/Deserialize，
-// DTO 已满足；AppState 由 tauri::Builder::manage() 注入。
+// `#[tauri::command]` 要求 T/R 可 Serialize/Deserialize，DTO 已满足；
+// AppState 由 tauri::Builder::manage() 注入，业务逻辑仍留在本 crate。
 // ---------------------------------------------------------------------------

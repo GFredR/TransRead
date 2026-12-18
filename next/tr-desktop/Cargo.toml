@@ -1,0 +1,17 @@
+[package]
+name = "tr-desktop"
+description = "TransRead Tauri 桌面壳（阶段 3B）：#[tauri::command] 包装 + 最小 IPC 验证前端。正式迁移的第一步。"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tr-app = { path = "../tr-app" }
+tr-core = { path = "../tr-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
