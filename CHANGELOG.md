@@ -1,5 +1,9 @@
 # Changelog
 
+## Swift 版修复：标题/正文左侧点击误触发翻页（2026-12-18）
+
+- 边缘点击翻页判定由「左右 15% 视口宽」改为「正文两侧 88px 空白边距内」，并排除链接/交互元素；解决窗口稍宽时点章节标题或正文左侧被误判为点左边缘、进而 `prev()` 触发跨章跳转的问题。
+
 ## next/ 阶段3B：Tauri 桌面壳 + IPC 验证页（2026-12-18，Swift 版仍 0.7.6）
 
 - 新增 `next/tr-desktop`：正式引入 tauri 2 / tauri-build 2 依赖，`tauri.conf.json`（窗口 1180×780、`withGlobalTauri`、`frontendDist: ../ui`）、`capabilities/default.json`、复用 Swift 版 App 图标（icon.icns）。
