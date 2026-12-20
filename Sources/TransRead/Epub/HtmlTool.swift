@@ -537,10 +537,12 @@ enum HtmlTool {
             // 点链接/交互元素绝不当作翻页；链接本身由导航代理处理
             var t = e.target;
             if (t && t.closest && t.closest('a, button, input, select, textarea, label, summary, mark')) { return; }
-            // 边缘翻页只能落在正文两侧的空白边距内（与 #tr-col 的 88px 左右 padding 一致）。
-            // 之前按 15% 视口宽判定，窗口稍宽时判定区深入正文，点标题/正文左侧会误触发翻页。
+            // 只有点击落在正文容器本身的空白边距上才翻页；点到 h1/p/img 等正文元素一律不翻。
+            // 实测：标题 h1 左边界正好是 88px（#tr-col 的 padding），若只用像素阈值且含等号，
+            // 点标题最左一像素仍会 prev() → 章首跨章跳转。用 target 判定从根上避开正文。
+            if (t && t.id !== 'tr-col' && t.tagName !== 'BODY' && t.tagName !== 'HTML') { return; }
             var w = step();
-            var edge = 88;
+            var edge = 88;  // 覆盖整个空白边距；正文元素由上面的 target 判定排除
             if (w < edge * 4) { return; }
             if (e.clientX <= edge) { prev(); }
             else if (e.clientX >= w - edge) { next(); }
