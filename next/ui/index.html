@@ -3,66 +3,166 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>译阅 TransRead · 阶段 3C</title>
+  <title>译阅 TransRead</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>译阅 TransRead</h1>
-      <p class="subtitle">Rust + Tauri 阶段 3C · IPC 验证页（不是阶段 4 成品 UI）</p>
-    </div>
-    <button id="refresh" class="btn" type="button">刷新书架</button>
-  </header>
 
-  <main class="layout">
-    <section class="panel shelf-panel">
-      <h2>书架 <span id="book-count" class="count"></span></h2>
-      <div id="shelf" class="shelf"></div>
-      <p id="empty-hint" class="hint" hidden>
-        书库为空或未找到。可用环境变量 <code>TRANSREAD_LIBRARY</code> 指定书库目录后重启。
-      </p>
-    </section>
+  <!-- ===================== 书架 ===================== -->
+  <section id="shelf-view" class="shelf-view">
+    <header class="shelf-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">译</div>
+        <div class="brand-text">
+          <h1>译阅 TransRead</h1>
+          <p class="subtitle" id="app-subtitle">本地双语阅读器</p>
+        </div>
+      </div>
+      <div class="shelf-actions">
+        <span id="book-count" class="count"></span>
+        <button id="refresh-shelf" class="btn" type="button" title="重新扫描书库">刷新书架</button>
+      </div>
+    </header>
 
-    <section class="panel detail-panel">
-      <h2>命令返回</h2>
-      <p id="detail-placeholder" class="hint">
-        点击左侧任意书籍，依次验证 <code>open_book</code>、<code>get_book_pages</code>、
-        <code>get_translations</code>、<code>get_chapter_html</code> 四个只读命令。
-      </p>
-      <div id="detail" hidden></div>
-
-      <section id="translate-panel" class="translate-panel" hidden>
-        <h3>翻译（阶段 3C）</h3>
-        <p class="hint">
-          配置保存在应用支持目录（Key 文件 0600，与 Swift 版共用 <code>glm-api-key</code>）。
-          翻译命令在后台线程执行，进度通过 <code>translate://progress</code> 事件回传。
+    <main class="shelf-main">
+      <div class="shelf-title-row">
+        <h2>全部书籍</h2>
+      </div>
+      <div id="shelf" class="shelf-grid"></div>
+      <div id="empty-state" class="empty-state" hidden>
+        <div class="empty-art" aria-hidden="true">
+          <span class="empty-book b1"></span>
+          <span class="empty-book b2"></span>
+          <span class="empty-book b3"></span>
+        </div>
+        <h3>书架是空的</h3>
+        <p class="muted">
+          未在书库目录找到书籍。可用环境变量 <code>TRANSREAD_LIBRARY</code> 指定书库后重启，
+          或在 Swift 版中导入 EPUB（两端共用同一书库）。
         </p>
-        <div class="form-grid">
-          <label for="cfg-endpoint">接口地址</label>
-          <input id="cfg-endpoint" type="text" spellcheck="false" placeholder="https://open.bigmodel.cn/api/paas/v4/chat/completions">
-          <label for="cfg-model">模型</label>
-          <input id="cfg-model" type="text" spellcheck="false" placeholder="glm-4.7-flash">
-          <label for="cfg-source">源语言</label>
-          <input id="cfg-source" type="text" spellcheck="false" placeholder="auto">
-          <label for="cfg-target">目标语言</label>
-          <input id="cfg-target" type="text" spellcheck="false" placeholder="zh-CN">
-          <label for="cfg-key">API Key</label>
-          <input id="cfg-key" type="password" autocomplete="off" placeholder="请输入 API Key">
+        <button id="refresh-shelf-2" class="btn btn-primary" type="button">重新扫描</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- ===================== 阅读器 ===================== -->
+  <section id="reader-view" class="reader-view" hidden>
+    <header class="reader-bar">
+      <button id="btn-back" class="tb tb-strong" type="button" title="返回书架">‹ 书架</button>
+      <div class="reader-title">
+        <span id="reader-book-title" class="reader-book-title"></span>
+        <span id="reader-chapter-name" class="reader-chapter-name"></span>
+      </div>
+      <div class="reader-tools">
+        <button id="btn-toc" class="tb" type="button" title="章节目录">目录</button>
+        <div class="seg" id="seg-mode" role="group" aria-label="显示模式">
+          <button type="button" data-mode="original">原文</button>
+          <button type="button" data-mode="bilingual">双语</button>
+          <button type="button" data-mode="translated">译文</button>
         </div>
-        <div class="form-actions">
-          <button id="cfg-save" class="btn" type="button">保存配置</button>
-          <button id="cfg-test" class="btn" type="button">测试连通性</button>
-          <button id="translate-chapter" class="btn" type="button">翻译本章</button>
-          <button id="translate-book" class="btn btn-primary" type="button">翻译全书</button>
-          <button id="translate-cancel" class="btn" type="button">取消</button>
+        <button id="btn-font-dec" class="tb tb-icon" type="button" title="缩小字号">A−</button>
+        <span id="font-scale-label" class="font-label" title="当前字号">100%</span>
+        <button id="btn-font-inc" class="tb tb-icon" type="button" title="放大字号">A+</button>
+        <button id="btn-layout" class="tb" type="button" title="单页 / 双页">单页</button>
+        <button id="btn-theme" class="tb" type="button" title="阅读主题">跟随</button>
+        <span class="tool-sep" aria-hidden="true"></span>
+        <button id="btn-bookmark" class="tb" type="button" title="在当前位置添加书签">＋书签</button>
+        <button id="btn-bookmarks" class="tb" type="button" title="书签列表">书签</button>
+        <button id="btn-marks" class="tb" type="button" title="划线与笔记">批注</button>
+        <button id="btn-translate" class="tb tb-strong" type="button" title="翻译设置与进度">翻译</button>
+      </div>
+    </header>
+
+    <div class="reader-body">
+      <div class="reader-stage" id="reader-stage">
+        <iframe id="book-frame" class="book-frame" title="正文"></iframe>
+
+        <button id="edge-prev" class="edge-arrow edge-left" type="button" aria-label="上一页">‹</button>
+        <button id="edge-next" class="edge-arrow edge-right" type="button" aria-label="下一页">›</button>
+
+        <div id="page-footer" class="page-footer" hidden>
+          <div class="page-footer-track"><div id="page-footer-fill" class="page-footer-fill"></div></div>
+          <div class="page-footer-text">
+            <span id="pf-pages"></span>
+            <span id="pf-bookpages"></span>
+            <span id="pf-chapter"></span>
+          </div>
         </div>
-        <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
-        <div id="translate-status" class="hint">尚未开始翻译</div>
-        <pre id="test-result" class="hint"></pre>
-      </section>
-    </section>
-  </main>
+
+        <div id="selection-bar" class="selection-bar" hidden>
+          <button class="swatch swatch-yellow" type="button" data-color="yellow" title="黄色划线" aria-label="黄色划线"></button>
+          <button class="swatch swatch-green" type="button" data-color="green" title="绿色划线" aria-label="绿色划线"></button>
+          <button class="swatch swatch-blue" type="button" data-color="blue" title="蓝色划线" aria-label="蓝色划线"></button>
+          <button class="swatch swatch-pink" type="button" data-color="pink" title="粉色划线" aria-label="粉色划线"></button>
+          <span class="sel-divider" aria-hidden="true"></span>
+          <button id="sel-note" class="sel-act" type="button">笔记</button>
+          <button id="sel-cancel" class="sel-act sel-cancel" type="button">取消</button>
+        </div>
+      </div>
+
+      <!-- 侧栏（同一时刻只显示一个，浮在阅读区右侧） -->
+      <aside id="toc-panel" class="side-panel" hidden>
+        <div class="side-head">
+          <h3>目录</h3>
+          <button class="side-close" type="button" data-close-panel aria-label="关闭">×</button>
+        </div>
+        <div id="toc-list" class="side-list"></div>
+      </aside>
+
+      <aside id="bookmarks-panel" class="side-panel" hidden>
+        <div class="side-head">
+          <h3>书签</h3>
+          <button class="side-close" type="button" data-close-panel aria-label="关闭">×</button>
+        </div>
+        <div id="bookmarks-list" class="side-list"></div>
+      </aside>
+
+      <aside id="marks-panel" class="side-panel" hidden>
+        <div class="side-head">
+          <h3>划线与笔记</h3>
+          <button class="side-close" type="button" data-close-panel aria-label="关闭">×</button>
+        </div>
+        <div id="marks-list" class="side-list"></div>
+      </aside>
+
+      <aside id="translate-panel" class="side-panel side-panel-wide" hidden>
+        <div class="side-head">
+          <h3>翻译</h3>
+          <button class="side-close" type="button" data-close-panel aria-label="关闭">×</button>
+        </div>
+        <div class="side-scroll">
+          <p class="hint">
+            配置保存在应用支持目录（Key 文件 0600，与 Swift 版共用 <code>glm-api-key</code>）。
+            翻译在后台执行，关闭面板后仍会继续。
+          </p>
+          <div class="form-grid">
+            <label for="cfg-endpoint">接口地址</label>
+            <input id="cfg-endpoint" type="text" spellcheck="false" placeholder="https://open.bigmodel.cn/api/paas/v4/chat/completions">
+            <label for="cfg-model">模型</label>
+            <input id="cfg-model" type="text" spellcheck="false" placeholder="glm-4.7-flash">
+            <label for="cfg-source">源语言</label>
+            <input id="cfg-source" type="text" spellcheck="false" placeholder="auto">
+            <label for="cfg-target">目标语言</label>
+            <input id="cfg-target" type="text" spellcheck="false" placeholder="zh-CN">
+            <label for="cfg-key">API Key</label>
+            <input id="cfg-key" type="password" autocomplete="off" placeholder="请输入 API Key">
+          </div>
+          <div class="form-actions">
+            <button id="cfg-save" class="btn" type="button">保存配置</button>
+            <button id="cfg-test" class="btn" type="button">测试连通性</button>
+          </div>
+          <div class="form-actions">
+            <button id="translate-chapter" class="btn" type="button">翻译本章</button>
+            <button id="translate-book" class="btn btn-primary" type="button">翻译全书</button>
+            <button id="translate-cancel" class="btn" type="button">取消</button>
+          </div>
+          <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+          <div id="translate-status" class="hint">尚未开始翻译</div>
+          <pre id="test-result" class="hint test-result"></pre>
+        </div>
+      </aside>
+    </div>
+  </section>
 
   <div id="toast" class="toast" hidden></div>
   <script src="app.js"></script>

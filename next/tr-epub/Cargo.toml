@@ -12,6 +12,4 @@ serde = { workspace = true }
 zip = { workspace = true }
 quick-xml = { workspace = true }
 regex = { workspace = true }
-
-[dev-dependencies]
 serde_json = { workspace = true }

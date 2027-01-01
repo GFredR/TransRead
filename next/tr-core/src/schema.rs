@@ -120,7 +120,7 @@ pub struct BookmarkAnchor {
 // 批注：<书目录>/.transread/annotations.json （camelCase）
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AnnotationFile {
     pub items: Vec<Annotation>,
 }

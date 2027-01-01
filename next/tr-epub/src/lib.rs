@@ -10,8 +10,13 @@ pub mod error;
 pub mod exporter;
 pub mod html;
 pub mod parser;
+pub mod view;
 
 pub use error::{EpubError, Result};
 pub use exporter::{export_book, validate_export};
 pub use html::{escape_html, paragraphs, plain_text, transform, HtmlParagraph, TransformOptions};
 pub use parser::{chapter_path, parse_epub_file, parse_unpacked, unpack, EpubMeta};
+pub use view::{
+    js_string_literal, render_view, resolve_asset_path, rewrite_asset_paths, rewrite_internal_links,
+    HighlightItem, ViewOptions, ASSET_PREFIX,
+};

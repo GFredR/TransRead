@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "译阅 TransRead（Rust 版 · 阶段 3B）",
+        "title": "译阅 TransRead",
         "width": 1180,
         "height": 780,
         "minWidth": 900,

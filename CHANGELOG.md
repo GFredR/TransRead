@@ -1,5 +1,15 @@
 # Changelog
 
+## next/ 阶段4A：正式阅读器前端（trbook 协议 + 阅读状态命令层 + 书架/阅读器 UI）（2027-01-01，Swift 版仍 0.7.6）
+
+- `tr-epub` 新增 `view` 模块（逐逻辑移植 Swift `HtmlTool` 阅读器部分）：资源路径改写（`img`/svg `<image>`/`link` → `../raw/<书根相对路径>`）、正文内链改写（`<a href>` → `transread://chapter/<idx>[#anchor]`，缺章 `transread://missing`）、译文注入 + `data-pidx` 段落锚点、阅读 CSS（字号/分页多列/双语 `.tr-zh`/深色主题/`mark.tr-hl` 批注）、分页/链接/批注/宿主消息四段 JS 桥；JS 上报由 WKWebView 专属通道改为 `window.parent.postMessage({source:'transread', ...})`，新增 `HOST_SCRIPT` 接收 `{source:'transread-host', cmd}`（page / clearSelection / applyHighlights / clearHighlights / scrollIntoView / scrollToMark）。`tr-epub` 8 项新测试。
+- `tr-app` 新增 `reader` 模块：`render_chapter_view`（按视图 URL 直接渲染任意章）、`set_current_chapter`（写 `book.json`，保留其余字段）、`record_book_pages`（写 `page-ledger.json`，layoutKey 与 Swift 一致）、书签读写（`bookmarks.json`：`kind: auto|manual`、auto id 固定 `"auto"`、manual note 默认「第 n 章 · 第 p 页」）、批注增删改（`annotations.json`，camelCase，色值校验）。全部原子写盘，6 项新测试只碰临时目录。
+- `tr-desktop` 新增自定义协议 `trbook://`（Windows 为 `http://trbook.localhost`）：`/book/<id>/view/<n>` 走 `render_chapter_view` 并内联渲染；`/book/<id>/raw/<...>` 读书内静态资源（百分号解码 + 拒绝 `..` 与含分隔符段 + canonicalize 前缀校验防穿越 + MIME 表）；`parse_route` / `parse_view_opts` / `valid_book_id` 等 6 项单元测试。
+- `tr-desktop` 新增 11 个 `#[tauri::command]`：`app_info`、`set_current_chapter`、`record_book_pages`、`get_bookmarks` / `add_bookmark` / `delete_bookmark`、`get_annotations` / `add_annotation` / `update_annotation_note` / `set_annotation_color` / `delete_annotation`；`invoke_handler!` 共 21 命令；窗口标题改「译阅 TransRead」。
+- `next/ui` 重写为正式前端（零 npm 依赖）：书架（封面走 `trbook://`、译文进度、读到 n/total 徽标）+ 阅读器（iframe 加载视图 + 左右边缘翻页 + 页脚页码/全书页数/进度条 + 原文·双语·译文三态 + 字号 ± + 单双页 + 主题三态 + 目录/书签/批注/翻译四个侧栏 + 选中文字划线与笔记 + 键盘翻页），偏好存 `localStorage`，恢复优先级与 Swift 版一致（正文内链 > 书签锚点 > 布局切换锚点 > 自动书签 > 页码兜底）。
+- 验证：全 workspace `cargo test` 129 项全绿、`clippy --workspace --all-targets` 零警告、`node --check ui/app.js` 通过；真机 `tr-desktop` 冒烟确认书架 4 本书与真实封面经 `trbook://` 正常加载；对真实书库副本（`c41bc039`，37 章）只读渲染 20 章，双语模式 19 章带译文注入（含 417 段章）、原文模式 0 段译文，资源路径零残留相对引用，JS 桥均注入。
+- 尚未做：导入/导出 UI 与对应命令未暴露到 `tr-desktop`；iframe 内交互（翻页/选区/批注）未在真实窗口逐项点测。
+
 ## next/ 阶段3C：真实 HTTP 翻译接入 Tauri 桌面壳（2027-01-01，Swift 版仍 0.7.6）
 
 - `tr-translate` 新增 `ReqwestTransport`（`reqwest::blocking` 实现 `Transport`：POST + JSON、可选 Bearer、15s 连接 / 120s 整请求超时、原样带回状态码与响应体），新增 `TranslateError::Network`；用本地 `TcpListener` 验证请求头/响应/429/空 Key/连接拒绝。

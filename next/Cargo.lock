@@ -3854,6 +3854,7 @@ dependencies = [
  "tauri-build",
  "tr-app",
  "tr-core",
+ "tr-epub",
 ]
 
 [[package]]

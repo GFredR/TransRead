@@ -13,5 +13,6 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tr-app = { path = "../tr-app" }
 tr-core = { path = "../tr-core" }
+tr-epub = { path = "../tr-epub" }
 serde = { workspace = true }
 serde_json = { workspace = true }

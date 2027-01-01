@@ -16,6 +16,7 @@ pub mod commands;
 pub mod dto;
 pub mod error;
 pub mod library;
+pub mod reader;
 pub mod settings;
 pub mod state;
 pub mod translate;
@@ -27,6 +28,12 @@ pub use commands::{
 pub use dto::{BookDto, BookPagesDto, ChapterDto, OpenBookDto, TranslationsDto};
 pub use error::{CommandError, Result};
 pub use library::{chapter_display_name, deduplicated, effective_content_hash, load_shelf, scan_books};
+pub use reader::{
+    add_annotation, add_bookmark, delete_annotation, delete_bookmark, get_annotations,
+    get_bookmarks, highlight_item, record_book_pages, render_chapter_view, set_annotation_color,
+    set_current_chapter, update_annotation_note, BookmarkInput, NewAnnotationInput,
+    RenderedChapter,
+};
 pub use settings::{
     load_config, load_settings, save_settings, SaveSettingsInput, SettingsPaths,
     TranslationSettingsDto,
