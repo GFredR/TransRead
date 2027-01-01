@@ -12,7 +12,8 @@ tr-epub = { path = "../tr-epub" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 regex = { workspace = true }
+# 真实 HTTP 传输（阶段 4 前置）：blocking 客户端契合引擎的同步执行模型；
+# 默认特性已启用 rustls（无需系统 OpenSSL）。协议/状态判定仍在 client.rs，可离线测试。
+reqwest = { version = "0.13", features = ["blocking", "json"] }
 
 [dev-dependencies]
-# 传输层用可注入的 Transport trait，测试用 mock，无需 reqwest（沙箱无法拉新 crate）。
-# 未来 Tauri 阶段接入真实 HTTP 时再以可选 feature 引入 reqwest/tokio。

@@ -9,5 +9,6 @@ authors.workspace = true
 [dependencies]
 tr-core = { path = "../tr-core" }
 tr-epub = { path = "../tr-epub" }
+tr-translate = { path = "../tr-translate" }
 serde = { workspace = true }
 serde_json = { workspace = true }

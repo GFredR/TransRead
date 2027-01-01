@@ -15,6 +15,8 @@ pub enum TranslateError {
     Parse(String),
     /// 文件系统读写错误（translations.json）
     Io(String),
+    /// 网络传输失败（连接拒绝 / 超时 / TLS 等）——引擎按可重试处理
+    Network(String),
     /// 任务被取消（对应 Swift CancellationError）
     Cancelled,
 }
@@ -26,6 +28,7 @@ impl fmt::Display for TranslateError {
             Self::Http { code, message } => write!(f, "接口错误 ({}): {}", code, message),
             Self::Parse(s) => write!(f, "解析失败: {}", s),
             Self::Io(s) => write!(f, "文件读写错误: {}", s),
+            Self::Network(s) => write!(f, "网络错误: {}", s),
             Self::Cancelled => write!(f, "任务已取消"),
         }
     }

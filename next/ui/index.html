@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>译阅 TransRead · 阶段 3B</title>
+  <title>译阅 TransRead · 阶段 3C</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>译阅 TransRead</h1>
-      <p class="subtitle">Rust + Tauri 阶段 3B · IPC 验证页（不是阶段 4 成品 UI）</p>
+      <p class="subtitle">Rust + Tauri 阶段 3C · IPC 验证页（不是阶段 4 成品 UI）</p>
     </div>
     <button id="refresh" class="btn" type="button">刷新书架</button>
   </header>
@@ -31,6 +31,36 @@
         <code>get_translations</code>、<code>get_chapter_html</code> 四个只读命令。
       </p>
       <div id="detail" hidden></div>
+
+      <section id="translate-panel" class="translate-panel" hidden>
+        <h3>翻译（阶段 3C）</h3>
+        <p class="hint">
+          配置保存在应用支持目录（Key 文件 0600，与 Swift 版共用 <code>glm-api-key</code>）。
+          翻译命令在后台线程执行，进度通过 <code>translate://progress</code> 事件回传。
+        </p>
+        <div class="form-grid">
+          <label for="cfg-endpoint">接口地址</label>
+          <input id="cfg-endpoint" type="text" spellcheck="false" placeholder="https://open.bigmodel.cn/api/paas/v4/chat/completions">
+          <label for="cfg-model">模型</label>
+          <input id="cfg-model" type="text" spellcheck="false" placeholder="glm-4.7-flash">
+          <label for="cfg-source">源语言</label>
+          <input id="cfg-source" type="text" spellcheck="false" placeholder="auto">
+          <label for="cfg-target">目标语言</label>
+          <input id="cfg-target" type="text" spellcheck="false" placeholder="zh-CN">
+          <label for="cfg-key">API Key</label>
+          <input id="cfg-key" type="password" autocomplete="off" placeholder="请输入 API Key">
+        </div>
+        <div class="form-actions">
+          <button id="cfg-save" class="btn" type="button">保存配置</button>
+          <button id="cfg-test" class="btn" type="button">测试连通性</button>
+          <button id="translate-chapter" class="btn" type="button">翻译本章</button>
+          <button id="translate-book" class="btn btn-primary" type="button">翻译全书</button>
+          <button id="translate-cancel" class="btn" type="button">取消</button>
+        </div>
+        <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+        <div id="translate-status" class="hint">尚未开始翻译</div>
+        <pre id="test-result" class="hint"></pre>
+      </section>
     </section>
   </main>
 

@@ -11,6 +11,10 @@ pub enum CommandError {
     InvalidArgument(String),
     /// 磁盘 IO / 序列化
     Io(String),
+    /// 翻译引擎错误（网络 / 协议 / 解析）
+    Translate(String),
+    /// 已有翻译任务正在进行（单任务串行）
+    Busy(String),
 }
 
 impl fmt::Display for CommandError {
@@ -19,6 +23,8 @@ impl fmt::Display for CommandError {
             Self::BookNotFound(id) => write!(f, "书籍不存在: {}", id),
             Self::InvalidArgument(s) => write!(f, "参数无效: {}", s),
             Self::Io(s) => write!(f, "读取失败: {}", s),
+            Self::Translate(s) => write!(f, "翻译失败: {}", s),
+            Self::Busy(id) => write!(f, "已有翻译任务在进行：{}", id),
         }
     }
 }

@@ -16,7 +16,9 @@ pub mod commands;
 pub mod dto;
 pub mod error;
 pub mod library;
+pub mod settings;
 pub mod state;
+pub mod translate;
 
 pub use commands::{
     book_pages, get_book_pages, get_chapter_html, get_translations, layout_key, list_books,
@@ -25,4 +27,13 @@ pub use commands::{
 pub use dto::{BookDto, BookPagesDto, ChapterDto, OpenBookDto, TranslationsDto};
 pub use error::{CommandError, Result};
 pub use library::{chapter_display_name, deduplicated, effective_content_hash, load_shelf, scan_books};
+pub use settings::{
+    load_config, load_settings, save_settings, SaveSettingsInput, SettingsPaths,
+    TranslationSettingsDto,
+};
 pub use state::AppState;
+pub use translate::{
+    execute_translation, prepare_translation, progress_to_dto, run_translation, run_translation_job,
+    run_translation_with, test_connection, PreparedTranslation, TranslateProgressDto,
+    TranslateRegistry, TranslateRequest,
+};

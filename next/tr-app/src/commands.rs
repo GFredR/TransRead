@@ -116,7 +116,7 @@ fn validate_book_id(book_id: &str) -> Result<()> {
 /// 2. 扫描书库找到该 id 对应的原始副本；不存在 → BookNotFound
 /// 3. 若该副本在显示层去重中被隐藏，**映射到同指纹的保留副本**（数据最全的那本），
 ///    保证隐藏副本的 id 也能读到真实译文/页数账本，而不是指向空目录。
-fn find_book(state: &AppState, book_id: &str) -> Result<Book> {
+pub(crate) fn find_book(state: &AppState, book_id: &str) -> Result<Book> {
     validate_book_id(book_id)?;
     let found = scan_books(state)?;
     let raw = found

@@ -17,10 +17,12 @@ pub mod client;
 pub mod config;
 pub mod engine;
 pub mod error;
+pub mod http;
 pub mod reply;
 
 pub use client::{ChatMessage, ChatRequest, FnTransport, HttpOutcome, OpenAIClient, Transport};
 pub use config::{language_display_name, EnginePreset, TranslationConfig};
+pub use http::ReqwestTransport;
 pub use engine::{
     missing_indices, make_batches, run_job, translations_path, BatchTranslator, CancelToken,
     ChapterSource, FsChapterSource, FsTranslationStore, Job, JobOutcome, Progress, Scope,
