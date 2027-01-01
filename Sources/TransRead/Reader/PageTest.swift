@@ -427,6 +427,91 @@ enum PageTest {
                 failed = true
             }
 
+            // 8) 正文链接：内链改写为 transread://chapter/<idx>#anchor，点击由 JS 拦截上报，
+            //    绝不让 WKWebView 裸导航（此前无任何导航拦截，点链接会脱离分页/译文层）
+            var linkIdx = -1
+            var linkRaw = ""
+            for i in book.chapters.indices {
+                guard let h = try? String(contentsOf: book.chapterURL(i), encoding: .utf8) else { continue }
+                if h.range(of: ##"<a\b[^>]*href="[^"#]"##, options: .regularExpression) != nil {
+                    linkIdx = i
+                    linkRaw = h
+                    break
+                }
+            }
+            if linkIdx >= 0 {
+                var lhtml = HtmlTool.rewriteAssetPaths(
+                    linkRaw,
+                    baseDir: ReaderView.relativeChapterDir(chapterURL: book.chapterURL(linkIdx), rootURL: book.rootURL)
+                )
+                lhtml = HtmlTool.rewriteInternalLinks(lhtml, chapterHref: book.chapters[linkIdx], chapters: book.chapters)
+                let lparas = HtmlTool.paragraphs(in: lhtml)
+                let lout = HtmlTool.transform(
+                    html: lhtml, paragraphs: lparas, translations: [:],
+                    mode: .original, fontScale: 1.0, paged: true, theme: .follow, initialPage: 0
+                )
+                let linkFile = dir.appendingPathComponent("pagetest-link.xhtml")
+                try lout.data(using: .utf8)?.write(to: linkFile, options: .atomic)
+                let linkWV = WKWebView(frame: NSRect(x: 0, y: 0, width: 1200, height: 800), configuration: config)
+                let linkBust = linkFile.appending(queryItems: [URLQueryItem(name: "v", value: "996")])
+                _ = try await loadAndWait(linkWV, url: linkBust, access: book.rootURL)
+                clearMsgs()
+                // 读取第一条改写后的内链并模拟点击：location 不应变化，且应收到 link 消息
+                let clickOut = try await linkWV.evaluateJavaScript(
+                    "JSON.stringify((function(){var a=document.querySelector('a[href^=\\\"transread://chapter/\\\"]');"
+                    + "if(!a){return {found:false};}var before=location.pathname;"
+                    + "a.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));"
+                    + "return {found:true,before:before,after:location.pathname,href:a.getAttribute('href')};})())"
+                )
+                try await Task.sleep(nanoseconds: 250_000_000)
+                let linkMsgs = messages.received.filter { $0.type == "link" }
+                var linkFound = false
+                var linkSameLoc = false
+                if let ld = (clickOut as? String)?.data(using: .utf8),
+                   let lm = try? JSONSerialization.jsonObject(with: ld) as? [String: Any] {
+                    linkFound = (lm["found"] as? Bool) ?? false
+                    linkSameLoc = (lm["before"] as? String) == (lm["after"] as? String)
+                }
+                if linkFound, linkSameLoc, linkMsgs.count == 1, let first = linkMsgs.first,
+                   first.chapter != nil {
+                    print("PASS 正文内链: 点击上报 link 消息 chapter=\(first.chapter ?? -1) anchor=\(first.anchor ?? "")，页面未裸跳")
+                } else if !linkFound && !lout.contains("transread://chapter/") {
+                    print("PASS 正文内链: 本章无可用内链样本，跳过")
+                } else {
+                    print("FAIL 正文内链: found=\(linkFound) sameLoc=\(linkSameLoc) msgs=\(linkMsgs.count) out=\(clickOut ?? "nil")")
+                    failed = true
+                }
+                try? FileManager.default.removeItem(at: linkFile)
+            } else {
+                print("PASS 正文内链: 本书章节无内链样本，跳过")
+            }
+
+            // 9) 元素锚点 gotoElement：给末段临时加 id → 跳转应吸附到该元素所在页
+            if totalPages >= 3 {
+                _ = try await wv.evaluateJavaScript("window.transreadPage.goto(0)")
+                try await Task.sleep(nanoseconds: 250_000_000)
+                let geOut = try? await wv.evaluateJavaScript(
+                    "JSON.stringify((function(){var nodes=document.querySelectorAll('[data-pidx]');"
+                    + "if(!nodes.length){return {ok:false,cur:window.transreadPage.current(),total:window.transreadPage.total()};}"
+                    + "nodes[nodes.length-1].id='tr-test-target';"
+                    + "var ok=window.transreadPage.gotoElement('tr-test-target');"
+                    + "return {ok:ok,cur:window.transreadPage.current(),total:window.transreadPage.total()};})())"
+                )
+                var geOK = false
+                var geCur = -1
+                if let gd = (geOut as? String)?.data(using: .utf8),
+                   let gm = try? JSONSerialization.jsonObject(with: gd) as? [String: Any] {
+                    geOK = (gm["ok"] as? Bool) ?? false
+                    geCur = (gm["cur"] as? Int) ?? -1
+                }
+                if geOK && geCur > 1 {
+                    print("PASS 元素锚点: gotoElement 定位到末段所在页 \(geCur)")
+                } else {
+                    print("FAIL 元素锚点: ok=\(geOK) cur=\(geCur)")
+                    failed = true
+                }
+            }
+
             try? FileManager.default.removeItem(at: fileURL)
             try? FileManager.default.removeItem(at: dualFile)
             try? FileManager.default.removeItem(at: anchorFile)
@@ -485,7 +570,13 @@ enum PageTest {
 
 /// 收集 JS 桥消息（WebKit 回调在主线程，直接追加）
 final class MessageCollector: NSObject, WKScriptMessageHandler {
-    struct Msg { let type: String; let dir: String? }
+    struct Msg {
+        let type: String
+        let dir: String?
+        var chapter: Int?
+        var anchor: String?
+        var url: String?
+    }
     var received: [Msg] = []
 
     func userContentController(
@@ -494,6 +585,13 @@ final class MessageCollector: NSObject, WKScriptMessageHandler {
     ) {
         guard let dict = message.body as? [String: Any],
               let type = dict["type"] as? String else { return }
-        received.append(Msg(type: type, dir: dict["dir"] as? String))
+        let chapter = (dict["chapter"] as? Int) ?? (dict["chapter"] as? NSNumber)?.intValue
+        received.append(Msg(
+            type: type,
+            dir: dict["dir"] as? String,
+            chapter: chapter,
+            anchor: dict["anchor"] as? String,
+            url: dict["url"] as? String
+        ))
     }
 }

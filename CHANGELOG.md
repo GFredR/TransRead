@@ -1,5 +1,21 @@
 # Changelog
 
+## next/ 阶段3C：真实 HTTP 翻译接入 Tauri 桌面壳（2027-01-01，Swift 版仍 0.7.6）
+
+- `tr-translate` 新增 `ReqwestTransport`（`reqwest::blocking` 实现 `Transport`：POST + JSON、可选 Bearer、15s 连接 / 120s 整请求超时、原样带回状态码与响应体），新增 `TranslateError::Network`；用本地 `TcpListener` 验证请求头/响应/429/空 Key/连接拒绝。
+- `tr-app` 新增 `settings` 模块：配置写 `<应用支持目录>/translation-config.json`（camelCase、不含 Key），API Key 写 `<应用支持目录>/glm-api-key`（0600，**与 Swift 版 SecretStore 共用同一文件**）；`TRANSREAD_APP_SUPPORT` 可覆盖目录。
+- `tr-app` `translate` 模块补齐命令层：`TranslateRegistry`（单任务串行占位 + 取消令牌，结束/Drop 自动释放）、`prepare_translation` 预检（书存在 / endpoint / Key / 无并发）、`execute_translation` 真实 HTTP 执行、`progress_to_dto` 文案对齐 Swift；`CommandError` 新增 `Busy`。
+- `tr-desktop` 新增 5 个命令：`get_translation_config` / `save_translation_config` / `test_connection`（`spawn_blocking`）/ `translate_book`（同步预检后后台线程执行，发 `translate://progress` 事件）/ `cancel_translation`；`next/ui` 增加翻译设置、连通性测试、翻译本章/全书、取消与进度条的最小验证面板。
+- 端到端测试：本地 HTTP mock 跑完整翻译链路，断言 12 位哈希缓存落盘、旧 24 位缓存不重译、失败不写缓存；全 workspace 测试全绿、clippy 零警告。
+
+## Swift 版修复：正文内链点击不再裸跳导航（2027-01-01）
+
+- 正文里的章节内链/跨章链接原先交给 WKWebView 默认导航，点一下会跳到裸 XHTML 页或整页替换阅读器。
+- `HtmlTool.rewriteInternalLinks` 把 `<a href>` 内链改写为 `transread://chapter/<idx>[#anchor]`（外链与同文档 `#xxx` 原样保留、路径解析失败记 `transread://missing`）；注入脚本捕获点击后上报 `link` / `external`，不再裸跳。
+- `ReaderView` 新增 `WKNavigationDelegate`（只放行本地 file / about:blank，外链交系统浏览器，其余取消）与 `pendingLinkJump`（跨章后按 `gotoElement` 定位到目标段锚点，同章直接跳转）；恢复优先级：正文链接 > 书签 > 布局切换锚点 > 自动书签 > 页码兜底。
+- 实测：`SelfTest` 新增 3.8 链接改写断言、`PageTest` 新增正文内链点击与 `gotoElement` 锚点定位实测，全 PASS；真实书库 11 本书无残留。
+- `project.yml` 补 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`（此前未声明，生成工程无版本号字段）。
+
 ## Swift 版修复：点标题最左缘仍触发跨章跳转（2026-12-20）
 
 - WebKit 实测坐实上次 88px 修复的残留边界 bug：标题 h1 左边界正好 88px，判定 `clientX <= 88`（含等号）导致点标题最左一像素仍 `prev()` → 章首跨章跳转。

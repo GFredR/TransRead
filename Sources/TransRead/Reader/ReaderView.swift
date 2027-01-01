@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import AppKit
 
 // MARK: - 阅读器
 
@@ -8,6 +9,12 @@ struct SelectionCandidate {
     let text: String
     let prefix: String
     let suffix: String
+}
+
+/// 正文链接跳转（跨章）：记录目标章与元素锚点，切章重载时由 prepareRenderURL 消费
+private struct PendingLinkJump: Equatable {
+    let chapter: Int
+    let anchor: String
 }
 
 struct ReaderView: View {
@@ -30,6 +37,9 @@ struct ReaderView: View {
 
     /// 自动书签节流：同一章同一段不重复写盘
     @State private var lastAutoAnchorKey = ""
+
+    /// 正文内链跨章跳转：切章重载时消费（锚点为空表示落在目标章开头）
+    @State private var pendingLinkJump: PendingLinkJump?
 
     // 批注（划线 + 笔记）
     @State private var pendingSelection: SelectionCandidate?
@@ -97,6 +107,8 @@ struct ReaderView: View {
             theme: readingTheme,
             pageController: pageController,
             onBoundary: { handleBoundary($0) },
+            onLink: { chapter, anchor in handleInternalLink(chapter: chapter, anchor: anchor) },
+            onExternal: { raw in handleExternalLink(raw) },
             onPages: { total, current, anchor in
                 recordBookPages(total: total)
                 recordAutoBookmark(anchor: anchor, page: current, total: total)
@@ -206,6 +218,31 @@ struct ReaderView: View {
         }
         pageController.resetPage()
         store.setCurrentChapter(next)
+    }
+
+    // MARK: 正文链接跳转（内链切章/锚点 + 外链系统浏览器）
+
+    /// 内链：同章直接定位元素锚点；跨章记录待跳转锚点后切章（reload 时由 prepareRenderURL 消费）
+    private func handleInternalLink(chapter: Int, anchor: String) {
+        guard let book = store.selectedBook, book.chapters.indices.contains(chapter) else { return }
+        if chapter == store.currentChapterIndex {
+            guard !anchor.isEmpty else { return }
+            let lit = HtmlTool.jsStringLiteral(anchor)
+            pageController.webView?.evaluateJavaScript(
+                "window.transreadPage && window.transreadPage.gotoElement(\(lit))",
+                completionHandler: nil
+            )
+            return
+        }
+        pendingLinkJump = PendingLinkJump(chapter: chapter, anchor: anchor)
+        store.setCurrentChapter(chapter)
+    }
+
+    /// 外链：交给系统默认浏览器 / 邮件客户端，绝不让 WKWebView 把阅读器导航走
+    private func handleExternalLink(_ raw: String) {
+        guard let url = URL(string: raw), let scheme = url.scheme?.lowercased(),
+              ["http", "https", "mailto"].contains(scheme) else { return }
+        NSWorkspace.shared.open(url)
     }
 
     // MARK: 批注同步（面板增删改 → 清空旧 mark 重画当前章）
@@ -435,12 +472,25 @@ struct ReaderView: View {
             html,
             baseDir: Self.relativeChapterDir(chapterURL: chapterURL, rootURL: book.rootURL)
         )
+        // 正文内链改写为 transread://chapter/<idx>#anchor：由页面 JS 拦截后交 Swift 切章/定位，
+        // 否则 WKWebView 会直接裸导航到另一个 XHTML，脱离分页与译文渲染层
+        html = HtmlTool.rewriteInternalLinks(html, chapterHref: chapterKey, chapters: book.chapters)
 
-        let initialPage = pageController.restoreValue(key: chapterKey)
+        // 正文内链跨章跳转：一次性消费，忽略页码/书签恢复，落在链接目标锚点（空锚点 = 章首）
+        var linkJump = false
+        var linkAnchor = ""
+        if let link = pendingLinkJump, link.chapter == store.currentChapterIndex {
+            linkJump = true
+            linkAnchor = link.anchor
+            pendingLinkJump = nil
+        }
+        let initialPage = linkJump ? 0 : pageController.restoreValue(key: chapterKey)
 
-        // 恢复优先级：用户点击书签跳转 > 布局切换时的当前段 > 自动书签 > 页码兜底
+        // 恢复优先级：正文链接 > 用户点击书签 > 布局切换时的当前段 > 自动书签 > 页码兜底
         let anchorIndex: Int
-        if let pending = store.pendingAnchor, pending.chapterHref == chapterKey {
+        if linkJump {
+            anchorIndex = -1
+        } else if let pending = store.pendingAnchor, pending.chapterHref == chapterKey {
             anchorIndex = pending.paragraphIndex
             store.pendingAnchor = nil
         } else if anchorOverride >= 0 {
@@ -470,7 +520,8 @@ struct ReaderView: View {
             theme: readingTheme,
             initialPage: initialPage,
             dualPage: pagedReading && pageLayout == .dual,
-            anchorIndex: pagedReading ? anchorIndex : -1
+            anchorIndex: pagedReading ? anchorIndex : -1,
+            linkAnchor: linkAnchor
         )
 
         let dir = book.rootURL.appendingPathComponent(".transread", isDirectory: true)
@@ -529,6 +580,8 @@ struct WebView: NSViewRepresentable {
     let theme: ReadingTheme
     let pageController: ReaderPageController
     let onBoundary: (String) -> Void
+    var onLink: (Int, String) -> Void = { _, _ in }
+    var onExternal: (String) -> Void = { _ in }
     var onPages: (Int, Int, Int) -> Void = { _, _, _ in }
     var onSelection: (String, String, String) -> Void = { _, _, _ in }
     var onMarkTap: (String) -> Void = { _ in }
@@ -538,6 +591,8 @@ struct WebView: NSViewRepresentable {
         Coordinator(
             pageController: pageController,
             onBoundary: onBoundary,
+            onLink: onLink,
+            onExternal: onExternal,
             onPages: onPages,
             onSelection: onSelection,
             onMarkTap: onMarkTap,
@@ -545,9 +600,11 @@ struct WebView: NSViewRepresentable {
         )
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         let pageController: ReaderPageController
         let onBoundary: (String) -> Void
+        let onLink: (Int, String) -> Void
+        let onExternal: (String) -> Void
         let onPages: (Int, Int, Int) -> Void
         let onSelection: (String, String, String) -> Void
         let onMarkTap: (String) -> Void
@@ -559,6 +616,8 @@ struct WebView: NSViewRepresentable {
         init(
             pageController: ReaderPageController,
             onBoundary: @escaping (String) -> Void,
+            onLink: @escaping (Int, String) -> Void,
+            onExternal: @escaping (String) -> Void,
             onPages: @escaping (Int, Int, Int) -> Void,
             onSelection: @escaping (String, String, String) -> Void,
             onMarkTap: @escaping (String) -> Void,
@@ -566,6 +625,8 @@ struct WebView: NSViewRepresentable {
         ) {
             self.pageController = pageController
             self.onBoundary = onBoundary
+            self.onLink = onLink
+            self.onExternal = onExternal
             self.onPages = onPages
             self.onSelection = onSelection
             self.onMarkTap = onMarkTap
@@ -595,6 +656,19 @@ struct WebView: NSViewRepresentable {
                 Task { @MainActor in
                     boundary(dir)
                 }
+            } else if type == "link",
+                      let chapter = dict["chapter"] as? Int {
+                let anchor = dict["anchor"] as? String ?? ""
+                let handler = onLink
+                Task { @MainActor in
+                    handler(chapter, anchor)
+                }
+            } else if type == "external",
+                      let raw = dict["url"] as? String {
+                let handler = onExternal
+                Task { @MainActor in
+                    handler(raw)
+                }
             } else if type == "select",
                       let text = dict["text"] as? String {
                 let prefix = dict["prefix"] as? String ?? ""
@@ -616,6 +690,30 @@ struct WebView: NSViewRepresentable {
                 }
             }
         }
+
+        // MARK: WKNavigationDelegate —— 拦截一切裸导航（正文链接已由页面 JS 接管）
+
+        /// 只放行初始加载的渲染视图（loadFileURL 触发的 .other 文件导航 / about:blank）。
+        /// 其余导航一律取消：内链由页面 JS 上报后走 gotoElement/切章，外链统一交系统浏览器打开。
+        /// 这是 JS 拦截之外的第二道保险——即便有漏网的链接，也不会把阅读器导航到另一个 XHTML 或外站。
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            let url = navigationAction.request.url
+            if navigationAction.navigationType == .other {
+                if url?.isFileURL == true || url?.absoluteString == "about:blank" {
+                    decisionHandler(.allow)
+                    return
+                }
+            }
+            if let url, let scheme = url.scheme?.lowercased(),
+               ["http", "https", "mailto"].contains(scheme) {
+                NSWorkspace.shared.open(url)
+            }
+            decisionHandler(.cancel)
+        }
     }
 
     static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
@@ -631,6 +729,7 @@ struct WebView: NSViewRepresentable {
         webView.allowsMagnification = false
         webView.magnification = 1
         webView.underPageBackgroundColor = themeBackground(theme)
+        webView.navigationDelegate = context.coordinator
         context.coordinator.webView = webView
         pageController.webView = webView
         return webView

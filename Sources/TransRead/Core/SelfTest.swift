@@ -308,6 +308,26 @@ enum SelfTest {
                     return
                 }
 
+                // 3.8 正文内部链接改写：spine 内链 → transread://chapter/<idx>#anchor；
+                //     外链与同文档锚点保持原样；未命中 spine → transread://missing（点击无动作）
+                let linkSample = ##"<p><a href="chapter2.xhtml#sec">内链</a><a href="../xhtml/chapter3.xhtml">跨目录</a><a href="https://example.com">外链</a><a href="#note1">同文锚</a><a href="gone.xhtml">缺</a></p>"##
+                let linkOut = HtmlTool.rewriteInternalLinks(
+                    linkSample,
+                    chapterHref: "xhtml/chapter1.xhtml",
+                    chapters: ["xhtml/chapter1.xhtml", "xhtml/chapter2.xhtml", "xhtml/chapter3.xhtml"]
+                )
+                let linkOK = linkOut.contains(#"href="transread://chapter/1#sec""#)
+                    && linkOut.contains(#"href="transread://chapter/2""#)
+                    && linkOut.contains(#"href="https://example.com""#)
+                    && linkOut.contains(##"href="#note1""##)
+                    && linkOut.contains(#"href="transread://missing""#)
+                print("PASS 正文内链: 内链改自定义协议 / 外链与同文锚保留 / 缺章标记 missing")
+                guard linkOK else {
+                    print("FAIL: 正文内链改写异常 → \(linkOut)")
+                    failed = true
+                    return
+                }
+
                 // 4. 导出打包验证
                 let dest = FileManager.default.temporaryDirectory
                     .appendingPathComponent("transread-selftest-\(UUID().uuidString).epub")

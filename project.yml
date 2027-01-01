@@ -21,6 +21,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gfredr.transread
         PRODUCT_NAME: TransRead
+        MARKETING_VERSION: "0.7.6"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: 译阅 TransRead
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.books

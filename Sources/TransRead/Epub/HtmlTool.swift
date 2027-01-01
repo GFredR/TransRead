@@ -218,6 +218,80 @@ enum HtmlTool {
         return "../" + stack.joined(separator: "/")
     }
 
+    // MARK: - 正文内部链接改写（拦截 WebView 裸导航）
+
+    /// 把章节正文 `<a href>` 的内部链接改写成 `transread://chapter/<index>#<anchor>` 自定义协议。
+    /// 渲染视图在书根 `.transread/` 下，原始相对链接本来就会解析到错误目录；改写后由页面 JS
+    /// 拦截点击并交给 Swift 切章/定位，避免 WKWebView 直接导航到另一个 XHTML 脱离分页与译文层。
+    /// 外链（http/https/mailto 等带 scheme）与同文档锚点（#xxx）保持原样，由 JS 点击拦截另行处理。
+    static func rewriteInternalLinks(_ html: String, chapterHref: String, chapters: [String]) -> String {
+        let ms = NSMutableString(string: html)
+        struct Edit { let range: NSRange; let text: String }
+        var edits: [Edit] = []
+
+        let patterns = [
+            "(<a\\b[^>]*?\\bhref\\s*=\\s*\")([^\"]+)(\")",
+            "(<a\\b[^>]*?\\bhref\\s*=\\s*')([^']+)(')"
+        ]
+        let full = NSRange(location: 0, length: (html as NSString).length)
+        let chapterDir = chapterHref.split(separator: "/").dropLast().joined(separator: "/")
+        for pattern in patterns {
+            let re = makeRegex(pattern, [.caseInsensitive])
+            for m in re.matches(in: html, options: [], range: full) {
+                guard let vRange = Range(m.range(at: 2), in: html) else { continue }
+                let raw = String(html[vRange])
+                guard let target = chapterLinkTarget(raw, chapterDir: chapterDir, chapters: chapters),
+                      target != raw else { continue }
+                edits.append(Edit(range: m.range(at: 2), text: target))
+            }
+        }
+        for e in edits.sorted(by: { $0.range.location > $1.range.location }) {
+            ms.replaceCharacters(in: e.range, with: e.text)
+        }
+        return ms as String
+    }
+
+    /// 解析单条 href 的目标：spine 内链 → transread://chapter/<idx>[#anchor]；
+    /// 不在 spine 的本地文件 → transread://missing（点击无动作）；外链/同文档锚点 → nil（不改写）。
+    private static func chapterLinkTarget(_ raw: String, chapterDir: String, chapters: [String]) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty || trimmed.hasPrefix("#") { return nil }
+        // 带 scheme 的外链 / javascript / data 等一律不改写
+        if trimmed.range(of: "^[a-zA-Z][a-zA-Z0-9+.-]*:", options: .regularExpression) != nil {
+            return nil
+        }
+        let parts = trimmed.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+        let pathPart = String(parts[0])
+        let anchor = parts.count > 1 ? String(parts[1]) : ""
+        if pathPart.isEmpty { return nil }
+        let cleanPath = pathPart.split(separator: "?").first.map(String.init) ?? pathPart
+        let decoded = cleanPath.removingPercentEncoding ?? cleanPath
+        let combined = chapterDir.isEmpty ? decoded : (chapterDir + "/" + decoded)
+        var stack: [String] = []
+        for part in combined.split(separator: "/") {
+            switch part {
+            case ".": continue
+            case "..": _ = stack.popLast()
+            default: stack.append(String(part))
+            }
+        }
+        let resolved = stack.joined(separator: "/")
+        var index = chapters.firstIndex(of: resolved)
+        if index == nil {
+            let lower = resolved.lowercased()
+            index = chapters.firstIndex { $0.lowercased() == lower }
+        }
+        guard let idx = index else { return "transread://missing" }
+        return "transread://chapter/\(idx)" + (anchor.isEmpty ? "" : "#" + anchor)
+    }
+
+    /// 把任意字符串编码成可嵌入 JS 的字面量（JSON 编码处理引号/反斜杠/控制字符；转义 `</` 防 XML CDATA 断裂）
+    static func jsStringLiteral(_ s: String) -> String {
+        guard let data = try? JSONEncoder().encode(s),
+              let text = String(data: data, encoding: .utf8) else { return "\"\"" }
+        return text.replacingOccurrences(of: "</", with: "<\\/")
+    }
+
     /// 按模式注入译文，并注入阅读 CSS / 分页 JS / 主题覆盖
     /// - Parameters:
     ///   - translations: 段落序号 → 中文译文
@@ -237,7 +311,8 @@ enum HtmlTool {
         theme: ReadingTheme = .follow,
         initialPage: Int = 0,
         dualPage: Bool = false,
-        anchorIndex: Int = -1
+        anchorIndex: Int = -1,
+        linkAnchor: String = ""
     ) -> String {
         let ms = NSMutableString(string: html)
         struct Edit { let location: Int; let length: Int; let text: String }
@@ -297,7 +372,8 @@ enum HtmlTool {
             theme: theme,
             initialPage: initialPage,
             dualPage: dualPage,
-            anchorIndex: anchorIndex
+            anchorIndex: anchorIndex,
+            linkAnchor: linkAnchor
         )
         return out
     }
@@ -313,7 +389,8 @@ enum HtmlTool {
         theme: ReadingTheme,
         initialPage: Int,
         dualPage: Bool,
-        anchorIndex: Int
+        anchorIndex: Int,
+        linkAnchor: String
     ) -> String {
         var assets = ""
 
@@ -399,6 +476,11 @@ enum HtmlTool {
             assets += annotationScript()
         }
 
+        // 正文链接拦截（分页 / 滚动模式都注入）：内链交 Swift 切章、同文锚点定位、外链系统浏览器
+        if full {
+            assets += linkScript(linkAnchor: linkAnchor)
+        }
+
         // 翻页模式 JS（CDATA 保证 XHTML XML 合法）
         if full, paged {
             assets += pagedScript(initialPage: initialPage, anchorIndex: anchorIndex, dualPage: dualPage)
@@ -409,6 +491,60 @@ enum HtmlTool {
             return html.replacingCharacters(in: r.upperBound..<r.upperBound, with: assets)
         }
         return assets + html
+    }
+
+    /// 正文链接拦截 JS（分页 / 滚动模式共用）：
+    /// - 内链（已改写成 transread://chapter/<idx>#<anchor>）→ 上报 Swift 切章/定位
+    /// - 同文档锚点 #xxx → 分页模式下 gotoElement 吸附到元素所在页，滚动模式 scrollIntoView
+    /// - 外链 → 上报 Swift 用系统浏览器打开
+    /// 所有链接点击都 preventDefault，绝不让 WebView 裸导航脱离阅读器渲染层。
+    private static func linkScript(linkAnchor: String) -> String {
+        let js = """
+        (function(){
+          var linkAnchor = \(jsStringLiteral(linkAnchor));
+          function page(){ return window.transreadPage; }
+          function post(obj){ try { window.webkit.messageHandlers.transread.postMessage(obj); } catch(e) {} }
+          document.addEventListener('click', function(e){
+            var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a) { return; }
+            e.preventDefault();
+            e.stopPropagation();
+            var href = a.getAttribute('href') || '';
+            // 外链交系统浏览器
+            if (/^(https?:|mailto:)/i.test(href)) { post({type:'external', url: href}); return; }
+            // 同文档锚点
+            if (href.charAt(0) === '#') {
+              var frag = href.slice(1);
+              try { frag = decodeURIComponent(frag); } catch (err) {}
+              if (!frag) { return; }
+              if (page() && page().gotoElement) { page().gotoElement(frag); return; }
+              var el = document.getElementById(frag);
+              if (el && el.scrollIntoView) { el.scrollIntoView(); }
+              return;
+            }
+            // 跨章内链
+            var m = href.match(/^transread:\\/\\/chapter\\/(\\d+)(?:#(.*))?$/);
+            if (m) {
+              var anchor = '';
+              try { anchor = m[2] ? decodeURIComponent(m[2]) : ''; } catch (err) { anchor = m[2] || ''; }
+              post({type:'link', chapter: parseInt(m[1], 10), anchor: anchor});
+              return;
+            }
+            // transread://missing 或未知地址：阻止默认导航即可
+          }, true);
+          window.addEventListener('load', function(){
+            if (!linkAnchor) { return; }
+            var p = page();
+            if (p && p.gotoElement) {
+              if (!p.gotoElement(linkAnchor)) { p.goto(0); }
+              return;
+            }
+            var el = document.getElementById(linkAnchor);
+            if (el && el.scrollIntoView) { el.scrollIntoView(); }
+          });
+        })();
+        """
+        return "<script>//<![CDATA[\n" + js + "\n//]]></script>"
     }
 
     /// 分页 JS：分栏包裹、页码上报、点击边缘翻页、方向键翻页
@@ -486,6 +622,21 @@ enum HtmlTool {
             goto(p);
             return true;
           }
+          // 跳到指定 id 元素所在页首（正文 #anchor 链接）。先按 id 查，再按 name 兜底。
+          function gotoElement(id){
+            if (!id) { return false; }
+            var node = document.getElementById(id);
+            if (!node) {
+              var byName = document.getElementsByName(id);
+              if (byName && byName.length) { node = byName[0]; }
+            }
+            if (!node) { return false; }
+            var pad = 88;
+            var colLeft = node.getBoundingClientRect().left + document.documentElement.scrollLeft - pad;
+            var p = Math.floor(colLeft / step() + 0.01);
+            goto(p);
+            return true;
+          }
           function next(){
             if (atEnd()) { boundary('next'); } else { goto(cur() + 1); }
           }
@@ -552,7 +703,8 @@ enum HtmlTool {
             else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { next(); e.preventDefault(); }
           });
           window.transreadPage = { next: next, prev: prev, goto: goto, report: report, total: total,
-            current: function(){ return cur() + 1; }, anchor: anchor, gotoAnchor: gotoAnchor };
+            current: function(){ return cur() + 1; }, anchor: anchor, gotoAnchor: gotoAnchor,
+            gotoElement: gotoElement };
         })();
         """
         return "<script>//<![CDATA[\n" + js + "\n//]]></script>"
