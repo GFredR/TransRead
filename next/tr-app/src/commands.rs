@@ -43,7 +43,7 @@ fn translated_count(state: &AppState, book_id: &str) -> usize {
         .unwrap_or(0)
 }
 
-fn book_dto_with_count(book: &Book, translated_count: usize) -> BookDto {
+pub(crate) fn book_dto_with_count(book: &Book, translated_count: usize) -> BookDto {
     BookDto {
         id: book.id.clone(),
         title: book.title.clone(),

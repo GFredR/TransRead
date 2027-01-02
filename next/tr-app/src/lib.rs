@@ -15,6 +15,7 @@
 pub mod commands;
 pub mod dto;
 pub mod error;
+pub mod import_export;
 pub mod library;
 pub mod reader;
 pub mod settings;
@@ -27,6 +28,7 @@ pub use commands::{
 };
 pub use dto::{BookDto, BookPagesDto, ChapterDto, OpenBookDto, TranslationsDto};
 pub use error::{CommandError, Result};
+pub use import_export::{export_book as export_book_epub, import_book as import_book_epub, ImportOutcomeDto};
 pub use library::{chapter_display_name, deduplicated, effective_content_hash, load_shelf, scan_books};
 pub use reader::{
     add_annotation, add_bookmark, delete_annotation, delete_bookmark, get_annotations,

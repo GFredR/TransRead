@@ -36,7 +36,7 @@ fn unique_id(prefix: &str) -> String {
     format!("{}-{:x}-{:x}", prefix, nanos, seq)
 }
 
-fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
+pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }

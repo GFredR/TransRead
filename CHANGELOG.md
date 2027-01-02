@@ -1,5 +1,14 @@
 # Changelog
 
+## next/ 阶段4B：导入/导出命令与 UI（2027-01-02，Swift 版仍 0.7.6）
+
+- `tr-app` 新增 `import_export` 模块：`import_book`（先从 EPUB 解析元数据与书目指纹，指纹与书架已有书一致时**不解包**直接返回已有书——与 Swift「解包后删副本」行为等价但省一次大文件解包；否则解包到书库新目录并原子写 `book.json`，字段与 Swift 一致）、`export_book`（复用 `tr_epub::export_book` 注入译文打包，`.original` 按双语处理）。
+- `tr-desktop` 引入 `tauri-plugin-dialog`（capabilities 加 `dialog:default`）；新增 `import_book` / `export_book` 两个命令（`spawn_blocking`），`invoke_handler!` 共 23 命令。
+- `next/ui`：书架头部加「导入」按钮（选文件 → 导入 → 刷新书架 → 打开；重复导入提示「已在书架中」），阅读器工具栏加「导出」按钮（保存对话框默认名《书名》-双语|译文.epub，按当前显示模式导出，成功提示文件名）。
+- 测试：`tr-app/tests/import_export.rs` 全链路 2 项——手工搭最小解包书 → `tr_epub::export_book` 打成外部 EPUB → 导入（书架 1 本、book.json 含 `currentChapter:0`/`contentHash`）→ 同文件再导命中防重复 → 写译文缓存后导出 → `validate_export` + 解回验证双语注入（译文+原文都在，未翻译段原样）→ `original` 模式按双语导出 → 错误路径。
+- 全 workspace `cargo test` 131 项全绿、clippy 零警告、`node --check ui/app.js` 通过。
+- 仍待做：iframe 内交互（翻页/选区/批注/书签/翻译面板）真机逐项点测；阶段 5 双端比对。
+
 ## next/ 阶段4A：正式阅读器前端（trbook 协议 + 阅读状态命令层 + 书架/阅读器 UI）（2027-01-01，Swift 版仍 0.7.6）
 
 - `tr-epub` 新增 `view` 模块（逐逻辑移植 Swift `HtmlTool` 阅读器部分）：资源路径改写（`img`/svg `<image>`/`link` → `../raw/<书根相对路径>`）、正文内链改写（`<a href>` → `transread://chapter/<idx>[#anchor]`，缺章 `transread://missing`）、译文注入 + `data-pidx` 段落锚点、阅读 CSS（字号/分页多列/双语 `.tr-zh`/深色主题/`mark.tr-hl` 批注）、分页/链接/批注/宿主消息四段 JS 桥；JS 上报由 WKWebView 专属通道改为 `window.parent.postMessage({source:'transread', ...})`，新增 `HOST_SCRIPT` 接收 `{source:'transread-host', cmd}`（page / clearSelection / applyHighlights / clearHighlights / scrollIntoView / scrollToMark）。`tr-epub` 8 项新测试。

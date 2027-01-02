@@ -10,6 +10,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod library_commands;
 mod reader_commands;
 mod translate_commands;
 mod view_protocol;
@@ -24,6 +25,7 @@ fn main() {
     let registry = TranslateRegistry::new();
 
     let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(state)
         .manage(settings)
         .manage(registry)
@@ -36,6 +38,8 @@ fn main() {
             commands::get_book_pages,
             commands::get_translations,
             commands::get_chapter_html,
+            library_commands::import_book,
+            library_commands::export_book,
             reader_commands::app_info,
             reader_commands::set_current_chapter,
             reader_commands::record_book_pages,

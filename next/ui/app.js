@@ -22,6 +22,7 @@
   const listen = tauri.event && tauri.event.listen
     ? tauri.event.listen.bind(tauri.event)
     : async () => () => {};
+  const dialogApi = tauri.dialog || null; // tauri-plugin-dialog（阶段 4B 导入/导出文件对话框）
 
   const $ = (id) => document.getElementById(id);
 
@@ -60,6 +61,7 @@
     bookmarks: { schema: 1, bookmarks: [] },
     selection: null,         // { text, prefix, suffix }
     translating: false,
+    importing: false,
     panel: null,
     iframeReady: false,
     lastRenderHref: null,
@@ -134,6 +136,72 @@
       showToast("读取书架失败：" + err);
     }
     renderShelf();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 导入 / 导出（阶段 4B；文件对话框走 tauri-plugin-dialog）
+  // ---------------------------------------------------------------------------
+
+  function ensureDialog() {
+    if (!dialogApi) {
+      showToast("当前环境没有文件对话框能力（需 tauri-plugin-dialog）");
+      return false;
+    }
+    return true;
+  }
+
+  async function importEpub() {
+    if (!ensureDialog() || state.importing) return;
+    let path = null;
+    try {
+      path = await dialogApi.open({
+        multiple: false,
+        title: "选择 EPUB 文件",
+        filters: [{ name: "EPUB", extensions: ["epub"] }]
+      });
+    } catch (_) { return; } // 用户取消或对话框失败
+    if (!path || typeof path !== "string") return;
+    state.importing = true;
+    try {
+      const out = await invoke("import_book", { sourcePath: path });
+      if (out.duplicated) {
+        showToast(`《${out.book.title}》已在书架中，未重复导入`);
+      } else {
+        showToast(`已导入《${out.book.title}》`);
+      }
+      await loadShelf();
+      await openBook(out.book.id);
+    } catch (err) {
+      showToast("导入失败：" + err);
+    } finally {
+      state.importing = false;
+    }
+  }
+
+  async function exportCurrentBook() {
+    if (!state.book || !ensureDialog()) return;
+    const modeLabel = state.prefs.displayMode === "translated" ? "译文" : "双语";
+    const title = state.book.book.title || "未命名";
+    let dest = null;
+    try {
+      dest = await dialogApi.save({
+        title: "导出 EPUB",
+        defaultPath: `${title}-${modeLabel}.epub`,
+        filters: [{ name: "EPUB", extensions: ["epub"] }]
+      });
+    } catch (_) { return; }
+    if (!dest || typeof dest !== "string") return;
+    try {
+      const ret = await invoke("export_book", {
+        bookId: state.book.book.id,
+        mode: state.prefs.displayMode,
+        dest
+      });
+      const name = String(ret).split(/[\\/]/).pop();
+      showToast(`已导出：${name}`);
+    } catch (err) {
+      showToast("导出失败：" + err);
+    }
   }
 
   function renderShelf() {
@@ -1047,6 +1115,7 @@
   function bindEvents() {
     $("refresh-shelf").addEventListener("click", loadShelf);
     $("refresh-shelf-2").addEventListener("click", loadShelf);
+    $("import-book").addEventListener("click", importEpub);
 
     $("btn-back").addEventListener("click", closeBook);
 
@@ -1068,6 +1137,7 @@
     $("btn-theme").addEventListener("click", cycleTheme);
 
     $("btn-bookmark").addEventListener("click", addManualBookmark);
+    $("btn-export").addEventListener("click", exportCurrentBook);
 
     $("edge-prev").addEventListener("click", () => pageCommand("prev"));
     $("edge-next").addEventListener("click", () => pageCommand("next"));

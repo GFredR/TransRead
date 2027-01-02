@@ -74,14 +74,14 @@ macOS 原生 EPUB 阅读器 + 翻译器。导入 DRM-free 的 EPUB，保留原�
 | `next/tr-epub` | EPUB 解析、段落提取与译文注入、导出打包、阅读器视图渲染（资源/内链改写 + CSS/JS 桥） | ✅ |
 | `next/tr-translate` | 翻译引擎（OpenAI 兼容协议、真实 HTTP `reqwest` 传输、容错编号解析、分批重试、断点续翻、多书队列） | ✅ |
 | `next/tr-app` | 命令层纯逻辑内核（列书/开书/翻页/取译文/章节 HTML/视图渲染；进度·账本·书签·批注；翻译设置/预检/任务注册表/进度 DTO） | ✅ |
-| `next/tr-desktop` | Tauri 2 桌面壳：`trbook://` 自定义协议（视图 + 书内资源）+ `#[tauri::command]` 21 个命令（5 只读 + 11 阅读状态 + 5 翻译）+ `translate://progress` 事件 + 窗口 + 图标 | 🚧 阶段 4A 阅读器已可运行 |
-| `next/ui` | 正式书架 + 阅读器前端（iframe 视图、分页/主题/字号/单双页、目录·书签·批注·翻译侧栏，零 npm 依赖） | 🚧 阶段 4A |
+| `next/tr-desktop` | Tauri 2 桌面壳：`trbook://` 自定义协议（视图 + 书内资源）+ `#[tauri::command]` 23 个命令（5 只读 + 11 阅读状态 + 2 导入导出 + 5 翻译）+ `translate://progress` 事件 + dialog 插件 + 窗口 + 图标 | 🚧 阶段 4B 阅读器已可运行 |
+| `next/ui` | 正式书架 + 阅读器前端（iframe 视图、分页/主题/字号/单双页、目录·书签·批注·翻译侧栏、导入/导出，零 npm 依赖） | 🚧 阶段 4B |
 
 - 兼容铁律：读取旧缓存/旧书库一律走**兼容哈希**（历史数据为 SHA256 前 24 位，新写入 12 位），真实书库 6502 段译文零改动可读
 - 译文/书签/批注/账本落盘格式与 Swift 版完全一致，可互读；`trbook://` 协议按 `/book/<id>/raw/...` 供图且做了路径穿越校验
 - 翻译设置：`<应用支持目录>/translation-config.json`（不含 Key），API Key 与 Swift 版共用 `<应用支持目录>/glm-api-key`（0600）；可用 `TRANSREAD_APP_SUPPORT` 覆盖目录
 - 启动壳：`cd next && cargo run -p tr-desktop`（想指定书库用 `TRANSREAD_LIBRARY=/path/to/Library`，设置目录用 `TRANSREAD_APP_SUPPORT=/path/to/TransRead`）
-- 尚未完成：导入/导出 UI（命令尚未接到 `tr-desktop`）、iframe 内交互的真机逐项点测、阶段 5 双端比对
+- 尚未完成：iframe 内交互的真机逐项点测（翻页/划线/批注/书签/翻译面板）、阶段 5 双端比对
 - 测试：`cd next && cargo test`（依赖本机真实书库的用例缺书自动跳过）
 
 ## 文档
